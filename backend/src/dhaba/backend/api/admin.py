@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from fastapi.responses import Response
 from anyio import to_thread
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import String, cast, func, or_, select
 
 from dhaba.backend.api.deps import DbDep, AdminUser
 from dhaba.backend.services.admin import AdminService
@@ -59,12 +59,48 @@ async def update_customer_status(customer_id: UUID, data: AccountStatus, db: DbD
 
 
 @router.get("/audit")
-async def audit_history(db: DbDep, admin: AdminUser, offset: int = Query(0, ge=0)):
-    logs = await db.scalars(select(AuditLog).order_by(AuditLog.created_at.desc(), AuditLog.id).offset(offset).limit(100))
+async def audit_history(
+    db: DbDep,
+    admin: AdminUser,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=100),
+    q: str = Query("", max_length=100),
+    target: str = Query("", max_length=50),
+):
+    query = select(AuditLog, User.username).outerjoin(User, User.id == AuditLog.user_id)
+    if target:
+        query = query.where(AuditLog.target_table == target)
+    keyword = " ".join(q.lower().split())
+    if keyword:
+        matches = [
+            func.replace(func.lower(AuditLog.action), "_", " ").contains(
+                keyword.replace("_", " "), autoescape=True
+            ),
+            func.lower(User.username).contains(keyword, autoescape=True),
+        ]
+        reference = keyword.removeprefix("#").replace("-", "")
+        if reference and all(character in "0123456789abcdef" for character in reference):
+            matches.extend(
+                func.replace(cast(column, String), "-", "").contains(reference, autoescape=True)
+                for column in (AuditLog.user_id, AuditLog.target_id)
+            )
+        query = query.where(or_(*matches))
+    logs = await db.execute(
+        query.order_by(AuditLog.created_at.desc(), AuditLog.id).offset(offset).limit(limit)
+    )
     return [
-        {"id": log.id, "user_id": log.user_id, "action": log.action, "target_table": log.target_table,
-         "target_id": log.target_id, "created_at": log.created_at, "details": log.details}
-        for log in logs
+        {
+            "id": log.id,
+            "user_id": log.user_id,
+            "actor_username": username,
+            "action": log.action,
+            "target_table": log.target_table,
+            "target_id": log.target_id,
+            "created_at": log.created_at.astimezone(timezone.utc) if log.created_at.tzinfo
+            else log.created_at.replace(tzinfo=timezone.utc),
+            "details": log.details,
+        }
+        for log, username in logs
     ]
 
 

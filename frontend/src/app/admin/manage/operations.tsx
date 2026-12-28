@@ -14,7 +14,6 @@ const loadStaff = () => api.staff();
 const loadCustomers = (offset: number) => api.customers(offset);
 const loadZones = () => api.getDeliveryZones();
 const loadReviews = (offset: number) => api.moderation(offset);
-const loadAudit = (offset: number) => api.auditEntries(offset);
 const loadBackups = () => api.backups();
 
 export function StaffPanel() {
@@ -451,34 +450,6 @@ export function BroadcastPanel() {
           <span className="field-hint">You will be asked to confirm before a broadcast goes to everyone.</span>
         </div>
       </form>
-    </section>
-  );
-}
-
-export function AuditPanel() {
-  const panel = usePagedPanel(loadAudit, 100);
-  return (
-    <section className={boxClass} aria-labelledby="audit-heading">
-      <h2 id="audit-heading" className="panel-title">
-        Audit history {panel.data && <span className="badge" data-tone="neutral">{panel.data.length}</span>}
-      </h2>
-      <p className="panel-sub">A record of sensitive actions — order changes, staff edits, backups, and more. Newest entries first.</p>
-      <Feedback {...panel} loading={!panel.data} />
-      {panel.data?.length === 0 && <p className="muted-sm m-0">No audit entries on this page.</p>}
-      {panel.data?.map((entry) => (
-        <div key={entry.id} className="row-card items-start">
-          <div className="min-w-0 flex-1">
-            <p className="row-title">
-              <span>{titleCase(entry.action)}</span>
-              <span className="text-xs font-semibold text-muted">{formatDateTime(entry.created_at)}</span>
-            </p>
-            <p className="row-meta">Actor <span className="font-mono text-xs">{entry.user_id}</span></p>
-            <p className="row-meta">Target {titleCase(entry.target_table)} · <span className="font-mono text-xs">{entry.target_id}</span></p>
-            {entry.details && <pre className="code-block">{JSON.stringify(entry.details, null, 2)}</pre>}
-          </div>
-        </div>
-      ))}
-      {panel.pager}
     </section>
   );
 }

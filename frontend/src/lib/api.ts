@@ -46,7 +46,16 @@ export type Review = { id: string; order_id: string; rating: number; comment: st
 export type PublicReview = { rating: number; comment: string; created_at: string };
 export type Notification = { id: string; title: string; message: string; order_id: string | null; created_at: string; read_at: string | null };
 export type Backup = { id: string; created_at: string; size_bytes: number };
-export type AuditEntry = { id: string; user_id: string; action: string; target_table: string; target_id: string; created_at: string; details: Record<string, unknown> | null };
+export type AuditEntry = {
+  id: string;
+  user_id: string;
+  actor_username?: string | null;
+  action: string;
+  target_table: string;
+  target_id: string;
+  created_at: string;
+  details: Record<string, unknown> | null;
+};
 export type Payment = {
   id: string;
   order_id: string;
@@ -562,7 +571,12 @@ class ApiClient {
     });
   }
 
-  async auditEntries(offset = 0) { return this.request<AuditEntry[]>(`/admin/audit?offset=${offset}`); }
+  async auditEntries({ offset, limit, query, target }: { offset: number; limit: number; query: string; target: string }) {
+    const params = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+    if (query) params.set("q", query);
+    if (target) params.set("target", target);
+    return this.request<AuditEntry[]>(`/admin/audit?${params}`);
+  }
   async backups() { return this.request<Backup[]>("/admin/backups"); }
   async createBackup() { return this.request<Backup>("/admin/backups", { method: "POST" }); }
   async restoreBackup(id: string, name: string) {

@@ -7,8 +7,9 @@ import { api, type OperationalTask } from "@/lib/api";
 import { formatDateTime, statusLabel, titleCase } from "@/lib/format";
 import { TASK_LABELS, UUID_PATTERN, type ManagementSection } from "@/lib/workspaces";
 import { EmptyState, LoadingBlock, StatusBadge } from "@/components/ui";
+import { AuditPanel } from "./audit-panel";
 import { InventoryPanel, MenuPanel } from "./catalog";
-import { AuditPanel, BackupPanel, BroadcastPanel, CustomersPanel, DeliveryPanel, ReportsPanel, ReviewPanel, StaffPanel } from "./operations";
+import { BackupPanel, BroadcastPanel, CustomersPanel, DeliveryPanel, ReportsPanel, ReviewPanel, StaffPanel } from "./operations";
 import { Feedback, Field, formValues, usePanel } from "./panel";
 
 const panels = {

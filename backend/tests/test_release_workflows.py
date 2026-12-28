@@ -6,11 +6,11 @@ import hashlib
 import json
 import os
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import gettempdir
 from types import SimpleNamespace
-from uuid import uuid4
+from uuid import UUID, uuid4
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
@@ -164,6 +164,40 @@ async def test_catalog_options_and_real_downloads(client, restaurant):
         ns = {"x": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
         assert "Flour" in [text.text for text in sheet.findall(".//x:t", ns)]
         assert sheet.findall(".//x:f", ns) == []
+
+
+async def test_audit_history_search_and_pagination(client, restaurant, setup_test_database):
+    admin = await login(client, "admin")
+    kitchen = await login(client, "kitchen")
+    order_id = uuid4()
+    now = datetime.now(timezone.utc)
+    async with setup_test_database() as db:
+        db.add_all([
+            AuditLog(user_id=UUID(kitchen["user"]["id"]), action="order_status_updated",
+                     target_table="orders", target_id=order_id, created_at=now - timedelta(days=1)),
+            AuditLog(user_id=UUID(admin["user"]["id"]), action="staff_created",
+                     target_table="users", target_id=uuid4(), created_at=now),
+        ])
+        await db.commit()
+
+    path = "/api/v1/admin/audit"
+    headers = auth(admin["access_token"])
+    assert (await client.get(path, headers=auth(kitchen["access_token"]))).status_code == 403
+    first = await client.get(path, headers=headers, params={"limit": 1})
+    assert [entry["action"] for entry in first.json()] == ["staff_created"]
+    second = await client.get(path, headers=headers, params={"limit": 1, "offset": 1})
+    assert [entry["target_id"] for entry in second.json()] == [str(order_id)]
+
+    for keyword in ("Order  status", "order_status", "kitchen", str(order_id), f"#{order_id.hex[:8]}"):
+        response = await client.get(path, headers=headers, params={"q": keyword, "target": "orders"})
+        assert response.status_code == 200
+        entries = response.json()
+        assert [entry["target_id"] for entry in entries] == [str(order_id)]
+        assert entries[0]["actor_username"] == "kitchen"
+        assert datetime.fromisoformat(entries[0]["created_at"]).utcoffset() == timedelta(0)
+
+    for params in ({"q": "kitchen", "target": "users"}, {"q": "%"}):
+        assert (await client.get(path, headers=headers, params=params)).json() == []
 
 
 async def test_backup_endpoints_require_admin_and_report_disabled_config(client, restaurant, monkeypatch, setup_test_database):
