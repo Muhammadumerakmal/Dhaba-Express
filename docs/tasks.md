@@ -299,4 +299,9 @@ T9.9 remains PARTIAL. The Vercel backup design is documented as Schedule → dur
 ### Backup investigation and recovery drill (2026-12-28)
 
 - The backend suite passed all 100 tests with PostgreSQL 17.12 bound to localhost and separate databases for API tests, backup source and restore. The drill covered archive corruption, retention, replacement of a corrupt same-day backup with retention disabled, and restoration of record counts and relationships into an empty target. The frontend unit suite passed all 5 tests.
-- The active Vercel API has no connected private Blob store or dedicated backup and restore database settings. Its Hobby plan and subdirectory project root block the documented Daemon topology. Hosted backup, recovery and retention remain pending a hosting decision, implementation and an isolated Neon drill. [Deployment findings](deployment.md#backup-limitation-and-vercel-only-architecture)
+- At the time of the drill, the Vercel API had no connected private Blob store or dedicated backup and restore database settings. Its Hobby plan and subdirectory project root blocked the documented Daemon topology. [Deployment findings](deployment.md#backup-limitation-and-vercel-only-architecture)
+
+### Vercel backup storage provisioning
+
+- Vercel reported `dhaba-express-backups` active and connected to the API project's Production environment only. A synthetic private Blob upload and read-back matched its SHA-256 checksum. The API project remains on Hobby with `backend/` as its root. The worker, scheduling, retention and hosted restore drill remain pending. [Deployment findings](deployment.md#backup-limitation-and-vercel-only-architecture)
+- Local backend regression passed 94 tests. Seven tests requiring dedicated PostgreSQL databases were skipped, including the isolated backup and recovery drill.

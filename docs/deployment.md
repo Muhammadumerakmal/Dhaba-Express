@@ -74,7 +74,7 @@ Set values in Vercel Project Settings. Never commit credentials or expose backen
 | `BACKUP_DIRECTORY` | Backup operation | Not durable on Vercel Functions; do not configure it as if it were persistent. Replace through the approved Vercel Blob design below. |
 | `BACKUP_DATABASE_URL` | Backup operation | Optional direct least-privilege backup role URL, TLS required. |
 | `BACKUP_RESTORE_DATABASE_URL` | Recovery operation only | Isolated empty database ending `_restore_test`; never grant this identity production write access. |
-| `BLOB_READ_WRITE_TOKEN` | Daemon backup worker, future | Private Blob access token/OIDC integration is required only after the durable worker is implemented and tested. Never expose it to the browser. |
+| `BLOB_READ_WRITE_TOKEN` | Production API project and future backup worker | Vercel provisioned this credential when connecting the private backup store to the production API project. The eventual worker needs its own authorized store connection. Keep preview storage and credentials separate. |
 | `DHABA_BACKUP_ENCRYPTION_KEY` | Daemon backup worker, future | If application-level archive encryption is selected, provide a separately managed key through Vercel Secrets. Blob's at-rest encryption does not prove client-side encrypted archives. Not implemented. |
 | `DHABA_BACKUP_RESTORE_DATABASE_URL` | Restore worker, future | Direct TLS Neon URL to a dedicated empty database whose name ends in `_restore_test`. Never point this at production. Not configured. |
 
@@ -101,7 +101,9 @@ The current WebSocket polls the database every two seconds per connected custome
 
 ## Backup limitation and Vercel-only architecture
 
-On 28 December 2026 the linked API project `dhaba-express-jc45` had a FastAPI Function deployment, no connected Blob store and no dedicated production backup or restore connection settings. The account uses Vercel Hobby and the API project root is `backend/`. The Daemons beta requires a repository-root project. Its Hobby memory allowance of 420 GiB-hours per month is shorter than a month of continuous operation at the 1 GiB minimum. The approved design needs a compatible project and plan, or a separately approved persistent worker host. [Vercel Daemons limits and project requirements](https://examples.vercel.com/kb/guide/vercel-daemons)
+On 28 December 2026, the private Blob store `dhaba-express-backups` was created in `iad1` and linked to the Production environment of `dhaba-express-jc45`. Vercel reported the store as active. The API project still has no dedicated backup or restore database connections. [Private Blob](https://vercel.com/docs/vercel-blob/private-storage)
+
+The API project uses Vercel Hobby and its root is `backend/`. The Daemons beta requires a repository-root project. Hobby's 420 GiB-hours of provisioned memory cover 17.5 days per month for a single 1 GiB daemon. Activating the planned always-on worker requires a compatible project and plan or a persistent worker host. Vercel also offers scheduled containers on Hobby with a 300-second limit and no automatic retries. Using one for backups would require verified end-to-end runtime within that limit and a separate recovery workflow. [Vercel Daemons limits and project requirements](https://vercel.com/kb/guide/vercel-daemons) · [Vercel scheduled container limits](https://vercel.com/kb/guide/migrate-containers-from-aws-to-vercel)
 
 The existing backup code's local directory is not durable across Vercel Function invocations, and `pg_dump`/`pg_restore` are not guaranteed in the Python runtime. Function maximum duration can also terminate a large backup or restore. Therefore the current daily backup and admin recovery feature is **not deployment-ready on Vercel unchanged**.
 
