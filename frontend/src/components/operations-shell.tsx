@@ -7,7 +7,8 @@ import { api, ApiRequestError, isTemporaryApiFailure, messageOf, type User } fro
 import { initials, roleLabel } from "@/lib/format";
 import { signOut, useUser } from "@/lib/shop";
 import { canUseCashDesk, MANAGEMENT_SECTIONS, roleHome, WORKSPACES, type WorkspaceRole } from "@/lib/workspaces";
-import { Alert, LoadingScreen } from "./ui";
+import type { ManagementSection } from "@/lib/workspaces";
+import { Alert, AppIcon, LoadingScreen, type IconName } from "./ui";
 import { useConfirm } from "./confirm-dialog";
 import { useDisclosure } from "./disclosure";
 
@@ -127,13 +128,47 @@ function WorkspaceFrame({ role, user, onSignOut, children }: { role: WorkspaceRo
   const navigation = useDisclosure(pathname, "workspace-navigation-toggle", "workspace-navigation");
   const confirm = useConfirm();
   const { root, title } = WORKSPACES[role];
-  const nav = role === "admin"
-    ? [[root, "Overview"], ["/admin/orders", "Orders"], ["/admin/cash", "Cash desk"], ["/admin/support", "Support tickets"],
-      ...MANAGEMENT_SECTIONS.map(([id, label]) => [`/admin/manage/${id}`, label])]
-    : [[root, role === "staff" ? "Assigned tasks" : "Kitchen board"],
-      ...(role === "staff" ? [["/staff/history", "Task and order history"]] : []),
-      ...(canUseCashDesk(user) ? [[`${root}/cash`, "Cash desk"]] : []),
-      ...(user.can_manage_menu ? [[`${root}/catalog`, "Menu management"]] : [])];
+
+  const sectionIcons: Partial<Record<ManagementSection, IconName>> = {
+    menu: "dish",
+    availability: "receipt",
+    customizations: "settings",
+    inventory: "grid",
+    recipes: "dish",
+    staff: "profile",
+    customers: "profile",
+    assignments: "receipt",
+    reviews: "star",
+    reports: "receipt",
+    settings: "settings",
+    delivery: "clock",
+    notifications: "bell",
+    audit: "search",
+    backups: "lock",
+  };
+
+  const nav: Array<[string, string, IconName]> = role === "admin"
+    ? [
+        [root, "Overview", "grid"],
+        ["/admin/orders", "Orders", "receipt"],
+        ["/admin/cash", "Cash desk", "cash"],
+        ["/admin/support", "Support tickets", "chat"],
+        ...MANAGEMENT_SECTIONS.map(([id, label]) => [`/admin/manage/${id}`, label, sectionIcons[id] ?? "settings"] as [string, string, IconName]),
+      ]
+    : [
+        [root, role === "staff" ? "Assigned tasks" : "Kitchen board", role === "staff" ? "receipt" : "flame"],
+        ...(role === "staff" ? [["/staff/history", "Task and order history", "clock"] as [string, string, IconName]] : []),
+        ...(canUseCashDesk(user) ? [[`${root}/cash`, "Cash desk", "cash"] as [string, string, IconName]] : []),
+        ...(user.can_manage_menu ? [[`${root}/catalog`, "Menu management", "dish"] as [string, string, IconName]] : []),
+      ];
+
+  if (role !== "staff") nav.push(["/notifications", "Inbox", "bell"]);
+  if (role === "admin") nav.push(["/", "View storefront", "search"]);
+
+  const activeHref = nav
+    .map(([href]) => href)
+    .filter((href) => href === root ? pathname === href : pathname === href || pathname.startsWith(`${href}/`))
+    .sort((a, b) => b.length - a.length)[0];
 
   return (
     <div className="operations" data-workspace={role}>
@@ -154,15 +189,22 @@ function WorkspaceFrame({ role, user, onSignOut, children }: { role: WorkspaceRo
         </button>
       </header>
       <div className="operations-body">
+        <button type="button" className="operations-nav-backdrop" aria-label="Close navigation menu"
+          data-open={navigation.open} tabIndex={navigation.open ? 0 : -1} onClick={navigation.close} />
         <nav id="workspace-navigation"
           aria-label={`${title} navigation`} className="operations-nav" data-open={navigation.open}>
-          {nav.map(([href, label]) => (
+          <div className="operations-nav-head">
+            <p className="operations-nav-label">Workspace</p>
+            <p className="operations-nav-title">{title}</p>
+          </div>
+          {nav.map(([href, label, icon]) => (
             <Link key={href} href={href}
-              aria-current={pathname === href || pathname.startsWith(`${href}/`) ? "page" : undefined}
-              onClick={navigation.close}>{label}</Link>
+              aria-current={activeHref === href ? "page" : undefined}
+              onClick={navigation.close}>
+              <AppIcon name={icon} className="operations-nav-icon" />
+              <span className="operations-nav-text">{label}</span>
+            </Link>
           ))}
-          {role !== "staff" && <Link href="/notifications" onClick={navigation.close}>Inbox</Link>}
-          {role === "admin" && <Link href="/" onClick={navigation.close}>View storefront</Link>}
         </nav>
         <div id="workspace-content" className="operations-content" tabIndex={-1}>{children}</div>
       </div>
