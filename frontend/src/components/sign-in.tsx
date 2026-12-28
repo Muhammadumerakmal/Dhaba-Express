@@ -3,11 +3,27 @@
 import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { api, messageOf } from "@/lib/api";
+import { api, ApiRequestError } from "@/lib/api";
 import { saveSession } from "@/lib/shop";
 import { AuthShell } from "@/components/auth-shell";
-import { Alert, LoadingBlock, Notice } from "@/components/ui";
+import { PasswordField } from "@/components/password-field";
+import { AppIcon, LoadingBlock, Notice } from "@/components/ui";
 import { safeSignInDestination, WORKSPACES, type WorkspaceRole } from "@/lib/workspaces";
+
+const accountLinks = [
+  { role: undefined, label: "Customer", href: "/login" },
+  { role: "admin", label: "Admin", href: `${WORKSPACES.admin.root}/login` },
+  { role: "kitchen_staff", label: "Kitchen", href: `${WORKSPACES.kitchen_staff.root}/login` },
+  { role: "staff", label: "Staff", href: `${WORKSPACES.staff.root}/login` },
+] as const;
+
+const signInErrors: Record<number, { title: string; help: string }> = {
+  401: { title: "Username or password is incorrect", help: "Check your username. Use Show to check your password for typos or extra spaces." },
+  403: { title: "This account uses a different sign-in", help: "Choose your account type above and try again." },
+  429: { title: "Too many sign-in attempts", help: "Wait a moment before trying again." },
+};
+
+const unavailable = { title: "Couldn’t connect to Dhaba Express", help: "Check your connection and try again." };
 
 function LoginForm({ role }: { role?: WorkspaceRole }) {
   const router = useRouter();
@@ -15,26 +31,32 @@ function LoginForm({ role }: { role?: WorkspaceRole }) {
   const registered = params.get("registered") === "1";
   const next = params.get("next");
   const workspace = role ? WORKSPACES[role] : null;
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{ title: string; help: string } | null>(null);
   const [loading, setLoading] = useState(false);
+  const invalid = error === signInErrors[401];
+  const formId = `${role ?? "customer"}-sign-in`;
+  const errorId = `${formId}-error`;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!username.trim() || !password) {
-      setError("Enter your username and password.");
+    if (loading) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const username = String(form.get("username") ?? "").trim();
+    const password = String(form.get("password") ?? "");
+    if (!username || !password) {
+      setError({ title: "Enter your username and password", help: "Both fields are required to sign in." });
       return;
     }
     setLoading(true);
-    setError("");
+    setError(null);
     try {
-      const data = await api.login({ username: username.trim(), password, role });
+      const data = await api.login({ username, password, role });
       saveSession(data);
+      formElement.reset();
       router.replace(safeSignInDestination(next, data.user.role));
     } catch (err: unknown) {
-      setError(messageOf(err, "Login failed. Check your details and try again."));
+      setError(err instanceof ApiRequestError ? (signInErrors[err.status] ?? unavailable) : unavailable);
     } finally {
       setLoading(false);
     }
@@ -42,79 +64,58 @@ function LoginForm({ role }: { role?: WorkspaceRole }) {
 
   return (
     <AuthShell
-      eyebrow={workspace?.title ?? "Welcome back"}
-      title={workspace?.loginTitle ?? "Sign in to your account"}
-      subtitle={workspace ? "Use the account issued for this workspace." : "Track orders, reorder your favourites, and pick up right where you left off."}
-      workspace={workspace?.title}
+      id={formId}
+      title={workspace?.loginTitle ?? "Customer sign in"}
+      subtitle={workspace ? "Use the username and password your restaurant gave you." : "Sign in with your username to order and track your meals."}
     >
+      <nav className="auth-accounts" aria-label="Account type">
+        {accountLinks.map((account) => (
+          <Link key={account.href} href={account.href} aria-current={account.role === role ? "page" : undefined}>{account.label}</Link>
+        ))}
+      </nav>
       {registered && !error && (
-        <div className="mb-4"><Notice>Account created. Sign in to start ordering.</Notice></div>
+        <Notice>Account created. Sign in to start ordering.</Notice>
       )}
-      {next && !error && (
-        <div className="mb-4"><Notice tone="amber">Sign in to continue to the page you were opening.</Notice></div>
+      {next && !registered && !error && (
+        <Notice tone="amber">Sign in to continue to the page you were opening.</Notice>
       )}
-      <form onSubmit={handleSubmit}>
-        <div>
-          <label className="label" htmlFor="login-username">Username</label>
+      <form onSubmit={handleSubmit} onInput={() => setError(null)}>
+        <div className="auth-field">
+          <label className="label" htmlFor={`${formId}-username`}>Username</label>
           <input
-            id="login-username"
+            id={`${formId}-username`}
             name="username"
             type="text"
             autoComplete="username"
-            autoFocus
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
+            autoCapitalize="off"
+            spellCheck={false}
             required
             maxLength={50}
-            className="mt-1"
+            readOnly={loading}
+            aria-invalid={invalid || undefined}
+            aria-describedby={invalid ? errorId : undefined}
           />
         </div>
-        <div>
-          <label className="label" htmlFor="login-password">Password</label>
-          <div className="password-wrap mt-1">
-            <input
-              id="login-password"
-              name="password"
-              type={showPassword ? "text" : "password"}
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-              maxLength={128}
-            />
-            <button
-              type="button"
-              className="password-toggle"
-              aria-pressed={showPassword}
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              onClick={() => setShowPassword((value) => !value)}
-            >
-              {showPassword ? "Hide" : "Show"}
-            </button>
-          </div>
-        </div>
-        {error && <Alert>{error}</Alert>}
-        <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={loading}>
+        <PasswordField id={`${formId}-password`} autoComplete="current-password" readOnly={loading} invalid={invalid} errorId={invalid ? errorId : undefined} />
+        {error && <div className="auth-error" role="alert" id={errorId}>
+          <AppIcon name="warning" />
+          <div><strong>{error.title}</strong><p>{error.help}</p></div>
+        </div>}
+        <button type="submit" className="btn btn-primary btn-lg btn-block auth-submit" aria-disabled={loading}>
           {loading ? <><span className="spinner" aria-hidden="true" /> Signing in…</> : "Sign in"}
         </button>
       </form>
-      {!workspace && <p className="auth-foot">
-        New to Dhaba Express?{" "}
+      {!workspace ? <p className="auth-foot">
+        New here?{" "}
         <Link className="link" href={next ? `/register?next=${encodeURIComponent(safeSignInDestination(next, "customer"))}` : "/register"}>Create an account</Link>
-      </p>}
-      <nav className="operations-sign-in-links" aria-label="Sign-in options">
-        {workspace && <Link className="link" href="/login">Customer</Link>}
-        {Object.values(WORKSPACES).filter((item) => item !== workspace).map((item) => (
-          <Link className="link" href={`${item.root}/login`} key={item.root}>{item.title}</Link>
-        ))}
-      </nav>
+      </p> : <p className="auth-foot">Need access? Ask the person who manages your account.</p>}
     </AuthShell>
   );
 }
 
 export function SignIn({ role }: { role?: WorkspaceRole }) {
   return (
-    <Suspense fallback={<main className="auth-page"><LoadingBlock label="Loading sign in…" /></main>}>
+    <Suspense fallback={<main className="auth-loading"><LoadingBlock label="Loading sign in…" /></main>}>
       <LoginForm role={role} />
     </Suspense>
   );

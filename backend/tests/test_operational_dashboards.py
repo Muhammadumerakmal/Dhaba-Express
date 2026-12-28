@@ -144,9 +144,24 @@ async def test_assign_pickup_preserve_fulfillment_authority_and_record_cash(clie
     assert [row["id"] for row in completed] == [order_id]
 
     receipt = {"order_id": order_id, "amount_cents": order["total_cents"], "received_at": datetime.now(timezone.utc).isoformat()}
+    details_path = f"/payments/reconcile/{order_id}"
+    assert (await client.get(details_path, headers=customer)).status_code == 403
+    assert (await client.get(details_path, headers=second)).status_code == 403
     assert (await client.post("/payments/reconcile", headers=second, json=receipt)).status_code == 403
     assert (await client.put(f"/admin/staff/{second_id}/cash-permission", headers=admin, json={"can_verify_cash": True})).status_code == 200
-    assert len((await client.get(f"/payments/pending?order_id={order_id}", headers=second)).json()) == 1
+    pending = (await client.get(f"/payments/pending?order_id={order_id}", headers=second)).json()
+    assert len(pending) == 1
+    details = await client.get(details_path, headers=second)
+    assert details.status_code == 200
+    assert details.json() == {"order_total_cents": order["total_cents"], "amount_cents": order["total_cents"],
+                              "status": "pending", "receipt_status": None}
+    stale = await client.post(f"/payments/verify/{pending[0]['id']}", headers=second,
+                              params={"expected_amount_cents": order["total_cents"] + 1})
+    assert stale.status_code == 409
+    wrong_amount = await client.post("/payments/reconcile", headers=second,
+                                     json={**receipt, "amount_cents": order["total_cents"] + 1})
+    assert wrong_amount.status_code == 400
+    assert f"PKR {order['total_cents'] / 100:,.2f}" in wrong_amount.json()["detail"]
     assert (await client.get(f"/payments/pending?order_id={uuid4()}", headers=second)).json() == []
     recorded = await client.post("/payments/reconcile", headers=second, json=receipt)
     assert recorded.status_code == 200, recorded.text

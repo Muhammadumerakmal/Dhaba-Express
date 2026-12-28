@@ -71,5 +71,7 @@ export function lineTotal(item: CartItem) {
     .reduce((sum, extra) => sum + extra.price_delta, 0));
 }
 
-const currency = new Intl.NumberFormat("en-PK", { style: "currency", currency: "PKR" });
+const currency = new Intl.NumberFormat("en-PK", {
+  style: "currency", currency: "PKR", minimumFractionDigits: 2, maximumFractionDigits: 2,
+});
 export const money = (amount: number) => currency.format(amount / 100);

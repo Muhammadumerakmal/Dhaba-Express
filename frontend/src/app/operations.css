@@ -86,7 +86,6 @@
 .operations-nav a[aria-current="page"] { color: #fff; background: color-mix(in srgb, var(--ops-accent) 76%, #173d32); box-shadow: inset 3px 0 #f0b48e; }
 .operations-nav a:focus-visible { outline: 2px solid #efbc68; outline-offset: 1px; }
 .operations-toggle { display: none; }
-.operations-sign-in-links { display: flex; flex-wrap: wrap; justify-content: center; gap: .9rem; margin-top: 1rem; font-size: .875rem; }
 
 .operations-directory { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; }
 .operations-directory a { display: block; border: 1px solid var(--line); border-radius: .85rem; padding: .9rem; background: var(--surface); color: var(--green-dark); font-weight: 700; box-shadow: var(--shadow-sm); }

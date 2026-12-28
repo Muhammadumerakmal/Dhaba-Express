@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
+
 import Link from "next/link";
 import { portionLabel } from "@/lib/format";
 import { lineTotal, money, saveCart, useCart, useUser, type CartItem } from "@/lib/shop";
@@ -12,6 +14,7 @@ function unitPrice(item: CartItem) {
 }
 
 export default function CartPage() {
+  const confirm = useConfirm();
   const cart = useCart();
   const user = useUser();
 
@@ -26,8 +29,8 @@ export default function CartPage() {
     saveCart(cart.filter((_, position) => position !== index));
   }
 
-  function clearBag() {
-    if (window.confirm("Remove all items from your bag?")) saveCart([]);
+  async function clearBag() {
+    if (await confirm({ title: "Clear your bag?", description: "All items will be removed.", confirmLabel: "Clear bag", destructive: true })) saveCart([]);
   }
 
   const itemCount = cart?.reduce((total, item) => total + item.quantity, 0) ?? 0;

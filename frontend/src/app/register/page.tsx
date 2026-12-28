@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, messageOf } from "@/lib/api";
 import { AuthShell } from "@/components/auth-shell";
-import { Alert, LoadingBlock, Notice } from "@/components/ui";
+import { PasswordField } from "@/components/password-field";
+import { Alert, LoadingBlock } from "@/components/ui";
 
 function safeNext(value: string | null) {
   return value && value.startsWith("/") && !value.startsWith("//") ? value : null;
@@ -15,19 +16,18 @@ function RegisterForm() {
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
-  const [username, setUsername] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const usernameTooShort = username.length > 0 && username.trim().length < 3;
-  const passwordTooShort = password.length > 0 && password.length < 8;
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (username.trim().length < 3) {
+    if (loading) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const username = String(form.get("username") ?? "").trim();
+    const email = String(form.get("email") ?? "").trim();
+    const password = String(form.get("password") ?? "");
+    if (username.length < 3) {
       setError("Username must be at least 3 characters.");
       return;
     }
@@ -38,7 +38,8 @@ function RegisterForm() {
     setLoading(true);
     setError("");
     try {
-      await api.register({ username: username.trim(), email: email.trim(), password });
+      await api.register({ username, email, password });
+      formElement.reset();
       const query = new URLSearchParams({ registered: "1" });
       if (next) query.set("next", next);
       router.replace(`/login?${query.toString()}`);
@@ -51,75 +52,43 @@ function RegisterForm() {
 
   return (
     <AuthShell
-      eyebrow="A seat at our table"
-      title="Create your account"
-      subtitle="Save time when you order and keep up with every meal from stove to handover."
+      id="customer-registration"
+      title="Create a customer account"
+      subtitle="Save time when you order and follow your meals from the kitchen to pickup."
     >
-      <Notice tone="amber">Your account is for ordering. Staff accounts are created by an administrator.</Notice>
-      <form onSubmit={handleSubmit} className="mt-4">
-        <div>
+      <form onSubmit={handleSubmit} onInput={() => setError("")}>
+        <div className="auth-field">
           <label className="label" htmlFor="register-username">Username</label>
           <input
             id="register-username"
             name="username"
             type="text"
             autoComplete="username"
-            autoFocus
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
+            autoCapitalize="off"
+            spellCheck={false}
             required
             minLength={3}
             maxLength={50}
-            className="mt-1"
+            readOnly={loading}
+            aria-describedby="register-username-hint"
           />
-          <p className={`field-hint mt-1${usernameTooShort ? " text-danger" : ""}`}>
-            3–50 characters — this is what you sign in with.
-          </p>
+          <p className="auth-hint" id="register-username-hint">3–50 characters. You’ll use this to sign in.</p>
         </div>
-        <div>
+        <div className="auth-field">
           <label className="label" htmlFor="register-email">Email</label>
           <input
             id="register-email"
             name="email"
             type="email"
             autoComplete="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
             required
             maxLength={100}
-            className="mt-1"
+            readOnly={loading}
           />
         </div>
-        <div>
-          <label className="label" htmlFor="register-password">Password</label>
-          <div className="password-wrap mt-1">
-            <input
-              id="register-password"
-              name="password"
-              type={showPassword ? "text" : "password"}
-              autoComplete="new-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-              minLength={8}
-              maxLength={128}
-            />
-            <button
-              type="button"
-              className="password-toggle"
-              aria-pressed={showPassword}
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              onClick={() => setShowPassword((value) => !value)}
-            >
-              {showPassword ? "Hide" : "Show"}
-            </button>
-          </div>
-          <p className={`field-hint mt-1${passwordTooShort ? " text-danger" : ""}`}>
-            At least 8 characters{password.length >= 8 ? " ✓" : "."}
-          </p>
-        </div>
+        <PasswordField id="register-password" autoComplete="new-password" minLength={8} hint="Use at least 8 characters." readOnly={loading} />
         {error && <Alert>{error}</Alert>}
-        <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={loading}>
+        <button type="submit" className="btn btn-primary btn-lg btn-block auth-submit" aria-disabled={loading}>
           {loading ? <><span className="spinner" aria-hidden="true" /> Creating account…</> : "Create account"}
         </button>
       </form>
@@ -133,7 +102,7 @@ function RegisterForm() {
 
 export default function RegisterPage() {
   return (
-    <Suspense fallback={<main className="auth-page"><LoadingBlock label="Loading registration…" /></main>}>
+    <Suspense fallback={<main className="auth-loading"><LoadingBlock label="Loading registration…" /></main>}>
       <RegisterForm />
     </Suspense>
   );

@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
+
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { roleHome } from "@/lib/workspaces";
@@ -22,6 +24,7 @@ function reviewStatusLabel(status: Review["status"]) {
 }
 
 export default function OrdersPage() {
+  const confirm = useConfirm();
   const user = useUser();
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -239,11 +242,13 @@ export default function OrdersPage() {
                       type="button"
                       className="btn btn-danger btn-sm"
                       disabled={busy}
-                      onClick={() => {
+                      onClick={async () => {
                         const message = started
-                          ? "The kitchen has already started this order. Cancel it anyway?"
-                          : "Cancel this order? Any reserved ingredients will be released.";
-                        if (window.confirm(message)) void update(() => api.cancelOrder(order.id));
+                          ? "The kitchen has already started preparing this order."
+                          : "Any reserved ingredients will be released.";
+                        if (await confirm({ title: "Cancel this order?", description: message, confirmLabel: "Cancel order", cancelLabel: "Keep order", destructive: true })) {
+                          void update(() => api.cancelOrder(order.id));
+                        }
                       }}
                     >
                       Cancel order

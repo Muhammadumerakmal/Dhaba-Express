@@ -1,5 +1,8 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
+import { CalendarField } from "@/components/calendar-field";
+
 import { useEffect, useState, type FormEvent } from "react";
 import { api, messageOf, type Food, type SalesReport, type Zone } from "@/lib/api";
 import { formatDateTime, paymentMethodLabel, reviewStatusTone, roleLabel, titleCase } from "@/lib/format";
@@ -15,6 +18,7 @@ const loadAudit = (offset: number) => api.auditEntries(offset);
 const loadBackups = () => api.backups();
 
 export function StaffPanel() {
+  const confirm = useConfirm();
   const panel = usePanel(loadStaff);
   const { data, run, busy } = panel;
 
@@ -79,8 +83,8 @@ export function StaffPanel() {
                 className="btn btn-danger btn-sm"
                 disabled={busy}
                 type="button"
-                onClick={() => {
-                  if (window.confirm(`Deactivate ${staff.username}?`)) {
+                onClick={async () => {
+                  if (await confirm({ title: `Deactivate ${staff.username}?`, description: "They will lose access to their workspace.", confirmLabel: "Deactivate", destructive: true })) {
                     void run(() => api.deactivateStaff(staff.id), "Staff account deactivated.");
                   }
                 }}
@@ -102,6 +106,7 @@ export function StaffPanel() {
 }
 
 export function CustomersPanel() {
+  const confirm = useConfirm();
   const panel = usePagedPanel(loadCustomers, 100);
   return (
     <section className={boxClass} aria-labelledby="customers-heading">
@@ -125,9 +130,9 @@ export function CustomersPanel() {
               type="button"
               className={`btn btn-sm ${user.is_active ? "btn-danger" : "btn-secondary"}`}
               disabled={panel.busy}
-              onClick={() => {
+              onClick={async () => {
                 const action = user.is_active ? "Deactivate" : "Reactivate";
-                if (window.confirm(`${action} ${user.username}?`)) {
+                if (await confirm({ title: `${action} ${user.username}?`, confirmLabel: action, destructive: user.is_active })) {
                   void panel.run(() => api.customerStatus(user.id, !user.is_active));
                 }
               }}
@@ -203,6 +208,7 @@ function ZoneFields({ zone }: { zone?: Zone }) {
 }
 
 export function ReviewPanel() {
+  const confirm = useConfirm();
   const panel = usePagedPanel(loadReviews, 100);
   return (
     <section className={boxClass} aria-labelledby="reviews-heading">
@@ -245,8 +251,8 @@ export function ReviewPanel() {
                 type="button"
                 className="btn btn-danger btn-sm"
                 disabled={panel.busy}
-                onClick={() => {
-                  if (window.confirm("Remove this review from display? Its audit record will be kept.")) {
+                onClick={async () => {
+                  if (await confirm({ title: "Remove this review?", description: "The review will be hidden from customers. Its audit record will be kept.", confirmLabel: "Remove review", destructive: true })) {
                     void panel.run(() => api.moderateReview(review.id, "removed"), "Review removed.");
                   }
                 }}
@@ -311,8 +317,8 @@ export function ReportsPanel() {
         className="grid items-end gap-3 sm:grid-cols-[repeat(2,minmax(0,11rem))_auto]"
         onSubmit={(event) => { event.preventDefault(); void run("json"); }}
       >
-        <Field label="From"><input type="date" className={inputClass} value={dateFrom} max={dateTo || undefined} onChange={(event) => setDateFrom(event.target.value)} /></Field>
-        <Field label="Through"><input type="date" className={inputClass} value={dateTo} min={dateFrom || undefined} onChange={(event) => setDateTo(event.target.value)} /></Field>
+        <CalendarField label="From" value={dateFrom} max={dateTo || undefined} onChange={setDateFrom} disabled={busy} />
+        <CalendarField label="Through" value={dateTo} min={dateFrom || undefined} onChange={setDateTo} disabled={busy} />
         <button className={buttonClass} disabled={busy}>{busy ? "Working…" : "View report"}</button>
       </form>
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -405,6 +411,7 @@ function ReportGroup({ title, rows, empty }: { title: string; rows: string[][]; 
 }
 
 export function BroadcastPanel() {
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
@@ -417,10 +424,7 @@ export function BroadcastPanel() {
     setFeedback("");
     try {
       const enteredIds = String(data.get("recipients")).split(/[\s,]+/).filter(Boolean);
-      if (enteredIds.length === 0 && !window.confirm("Send this notification to all active customers?")) {
-        setBusy(false);
-        return;
-      }
+      if (enteredIds.length === 0 && !await confirm({ title: "Send to all active customers?", confirmLabel: "Send notification" })) return;
       const result = await api.sendNotification(String(data.get("title")), String(data.get("message")), enteredIds.length ? enteredIds : undefined);
       setFeedback(`Notification sent to ${result.recipient_count} ${result.recipient_count === 1 ? "customer" : "customers"}.`);
       form.reset();
@@ -486,6 +490,7 @@ function formatBytes(bytes: number) {
 }
 
 export function BackupPanel() {
+  const confirm = useConfirm();
   const panel = usePanel(loadBackups);
   const [restored, setRestored] = useState("");
   return (
@@ -509,11 +514,11 @@ export function BackupPanel() {
         <form
           key={backup.id}
           className="subpanel mt-3 grid gap-3"
-          onSubmit={(event) => {
+          onSubmit={async (event) => {
             event.preventDefault();
             const values = formValues(event);
             const name = String(values.get("destination")).trim();
-            if (!window.confirm(`Restore the backup from ${formatDateTime(backup.created_at)} into “${name}”? Make sure that restore database is empty.`)) return;
+            if (!await confirm({ title: "Restore this backup?", description: `Restore the backup from ${formatDateTime(backup.created_at)} into the empty database “${name}”.`, confirmLabel: "Restore backup", destructive: true })) return;
             void panel.run(async () => {
               const result = await api.restoreBackup(backup.id, name);
               setRestored(result.database);

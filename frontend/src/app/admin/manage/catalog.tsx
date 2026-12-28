@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
+
 import { useCallback, useState, type FormEvent } from "react";
 import { api, type Category, type Customization, type Food, type Ingredient, type Recipe } from "@/lib/api";
 import { money } from "@/lib/shop";
@@ -14,6 +16,7 @@ async function loadMenu() {
 const foodsOnly = async () => ({ categories: [] as Category[], foods: await api.adminFoods() });
 
 export function MenuPanel({ mode = "menu" }: { mode?: "menu" | "availability" | "customizations" }) {
+  const confirm = useConfirm();
   const panel = usePanel(mode === "menu" ? loadMenu : foodsOnly);
   const [search, setSearch] = useState("");
   const { data, busy, run } = panel;
@@ -134,8 +137,10 @@ export function MenuPanel({ mode = "menu" }: { mode?: "menu" | "availability" | 
                         type="button"
                         disabled={busy}
                         className="btn btn-danger btn-sm"
-                        onClick={() => {
-                          if (window.confirm(`Archive ${food.name}?`)) void run(() => api.deactivateFood(food.id), "Dish archived.");
+                        onClick={async () => {
+                          if (await confirm({ title: `Archive ${food.name}?`, description: "Customers will no longer see this dish on the menu.", confirmLabel: "Archive dish", destructive: true })) {
+                            void run(() => api.deactivateFood(food.id), "Dish archived.");
+                          }
                         }}
                       >
                         Archive dish

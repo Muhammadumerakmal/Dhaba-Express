@@ -31,7 +31,8 @@ class PaymentService:
             order_id=order_id, method=method, amount_cents=order.total_cents, status="pending",
         ))
 
-    async def verify_payment(self, payment_id: UUID, verified_by: UUID, *, record_only=False):
+    async def verify_payment(self, payment_id: UUID, verified_by: UUID, *, record_only=False,
+                             expected_amount_cents: int | None = None):
         payment = await self.payment_repo.get_by_id(payment_id)
         if payment is None:
             raise HTTPException(status_code=404, detail="Payment not found")
@@ -40,6 +41,8 @@ class PaymentService:
         payment = order.payment
         if payment is None or payment.id != payment_id:
             raise HTTPException(status_code=404, detail="Payment not found")
+        if expected_amount_cents is not None and expected_amount_cents != payment.amount_cents:
+            raise HTTPException(status_code=409, detail="The cash amount changed. Reload the order and confirm the current amount.")
         if payment.status == "paid" or (record_only and payment.status == "verified"):
             return payment
         if order.status in {"cancelled", "rejected"}:
@@ -63,8 +66,10 @@ class PaymentService:
         payment = order.payment
         if payment is None:
             raise HTTPException(status_code=404, detail="Payment not found")
-        if amount_cents != payment.amount_cents or amount_cents != order.total_cents:
-            raise ValueError("Receipt amount must match the recorded order and payment totals")
+        if payment.amount_cents != order.total_cents:
+            raise HTTPException(status_code=409, detail="The saved order and payment totals differ. Review the order before recording cash.")
+        if amount_cents != payment.amount_cents:
+            raise ValueError(f"Enter the exact recorded amount of PKR {payment.amount_cents / 100:,.2f}")
         received_at = received_at.astimezone(timezone.utc)
         if payment.status == "paid" or payment.receipt_status is not None:
             if (payment.receipt_status == "reconciled" and payment.received_at is not None

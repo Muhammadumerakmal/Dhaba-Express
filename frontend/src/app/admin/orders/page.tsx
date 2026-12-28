@@ -9,6 +9,7 @@ import {
 } from "@/lib/format";
 import { money } from "@/lib/shop";
 import { Alert, AppIcon, EmptyState, PageHeader, Skeleton, StatusBadge } from "@/components/ui";
+import { useConfirm } from "@/components/confirm-dialog";
 
 type Filter = "all" | "active" | "completed" | "cancelled";
 
@@ -22,6 +23,7 @@ const FILTER_LABELS: Record<Filter, string> = {
 const PAGE_SIZE = 25;
 
 export default function AdminOrdersPage() {
+  const confirm = useConfirm();
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
@@ -41,20 +43,20 @@ export default function AdminOrdersPage() {
 
   async function update(order: Order, action: string) {
     const shortId = order.id.slice(0, 8);
-    const prompt = action === "cash"
-      ? `Confirm ${money(order.total_cents)} in cash has been received for order #${shortId}?`
-      : action === "cancelled"
-        ? `Cancel order #${shortId}? Reserved ingredients will be released where possible.`
-        : action === "rejected"
-          ? `Reject order #${shortId}? Use this when the restaurant cannot fulfil the order.`
-          : `Mark order #${shortId} as “${statusLabel(action)}”?`;
-    if (!window.confirm(prompt)) return;
+    const destructive = action === "cancelled" || action === "rejected";
+    const label = action === "cash" ? "Confirm cash received"
+      : action === "cancelled" ? "Cancel order"
+      : action === "rejected" ? "Reject order" : `Mark ${statusLabel(action).toLowerCase()}`;
+    const description = action === "cash" ? <>Confirm that <strong>{money(order.total_cents)}</strong> in cash was received for order #{shortId}.</>
+      : action === "cancelled" ? `Reserved ingredients for order #${shortId} will be released where possible.`
+      : `Order #${shortId} will be marked ${statusLabel(action).toLowerCase()}.`;
+    if (!await confirm({ title: `${label}?`, description, confirmLabel: label, destructive, cancelLabel: destructive ? "Keep order" : undefined })) return;
     setBusyId(`${order.id}:${action}`);
     setError("");
     try {
       if (action === "cash") {
         const payment = await api.getPayment(order.id);
-        await api.verifyPayment(payment.id);
+        await api.verifyPayment(payment.id, order.total_cents);
       } else {
         await api.updateOrderStatus(order.id, action);
       }

@@ -57,6 +57,7 @@ export type Payment = {
   receipt_status: "recorded" | "reconciled" | null;
   receipt_recorded_by: string | null;
 };
+export type CashReceiptDetails = Pick<Payment, "amount_cents" | "status" | "receipt_status"> & { order_total_cents: number };
 export type SalesReport = {
   total_orders: number; total_revenue_cents: number;
   best_selling_items: Array<{ food_id: string; count: number }>;
@@ -341,14 +342,18 @@ class ApiClient {
     });
   }
 
-  async verifyPayment(paymentId: string) {
-    return this.request<Payment>(`/payments/verify/${paymentId}`, {
+  async verifyPayment(paymentId: string, amountCents: number) {
+    return this.request<Payment>(`/payments/verify/${paymentId}?expected_amount_cents=${amountCents}`, {
       method: "POST",
     });
   }
 
   async reconcileCash(data: { order_id: string; amount_cents: number; received_at: string }) {
     return this.request<Payment>("/payments/reconcile", { method: "POST", body: JSON.stringify(data) });
+  }
+
+  async cashReceiptDetails(orderId: string, signal?: AbortSignal) {
+    return this.request<CashReceiptDetails>(`/payments/reconcile/${encodeURIComponent(orderId)}`, { signal });
   }
 
   async getPayment(orderId: string) {

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { StorefrontChrome } from "@/components/storefront-chrome";
+import { ConfirmProvider } from "@/components/confirm-dialog";
 import "./globals.css";
 import "./operations.css";
 
@@ -34,7 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={<div className="site-header-placeholder" aria-hidden="true" />}>
           <StorefrontChrome><SiteHeader /></StorefrontChrome>
         </Suspense>
-        <div id="main-content" tabIndex={-1}>{children}</div>
+        <div id="main-content" tabIndex={-1}><ConfirmProvider>{children}</ConfirmProvider></div>
         <Suspense><StorefrontChrome><SiteFooter /></StorefrontChrome></Suspense>
       </body>
     </html>

@@ -10,7 +10,9 @@ from dhaba.backend.api.deps import CurrentUser, CustomerUser, DbDep
 from dhaba.backend.models.order import Order
 from dhaba.backend.models.payment import Payment
 from dhaba.backend.models.user import OPERATIONAL_ROLES, User
-from dhaba.backend.schemas.payment import CashReconciliation, PaymentCreate, PaymentResponse, StaffPaymentResponse
+from dhaba.backend.schemas.payment import (
+    CashReceiptDetails, CashReconciliation, PaymentCreate, PaymentResponse, StaffPaymentResponse,
+)
 from dhaba.backend.services.payment import PaymentService
 
 router = APIRouter(prefix="/payments", tags=["payments"])
@@ -49,12 +51,29 @@ async def create_payment(payment_data: PaymentCreate, db: DbDep, customer: Custo
 
 
 @router.post("/verify/{payment_id}", response_model=StaffPaymentResponse)
-async def verify_payment(payment_id: UUID, db: DbDep, user: CurrentUser, record_only: bool = False):
+async def verify_payment(payment_id: UUID, db: DbDep, user: CurrentUser, record_only: bool = False,
+                         expected_amount_cents: int | None = Query(None, gt=0)):
     require_cash_permission(user)
     try:
-        return await PaymentService(db).verify_payment(payment_id, verified_by=user.id, record_only=record_only)
+        return await PaymentService(db).verify_payment(
+            payment_id, verified_by=user.id, record_only=record_only, expected_amount_cents=expected_amount_cents,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/reconcile/{order_id}", response_model=CashReceiptDetails)
+async def cash_receipt_details(order_id: UUID, db: DbDep, user: CurrentUser):
+    require_cash_permission(user)
+    result = await db.execute(
+        select(Order.total_cents.label("order_total_cents"), Payment.amount_cents, Payment.status, Payment.receipt_status)
+        .join(Payment, Payment.order_id == Order.id)
+        .where(Order.id == order_id)
+    )
+    details = result.mappings().one_or_none()
+    if details is None:
+        raise HTTPException(status_code=404, detail="No cash payment was found for this order reference")
+    return details
 
 
 @router.post("/reconcile", response_model=StaffPaymentResponse)

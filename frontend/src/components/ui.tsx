@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { dishVisual, type BadgeTone } from "@/lib/format";
 
-export type IconName = "grid" | "receipt" | "settings" | "chat" | "star" | "bell" | "flame" | "cash" | "menu" | "profile" | "search" | "lock" | "dish" | "check" | "clock" | "warning" | "arrow-left";
+export type IconName = "grid" | "receipt" | "settings" | "chat" | "star" | "bell" | "flame" | "cash" | "menu" | "profile" | "search" | "lock" | "dish" | "check" | "clock" | "warning" | "arrow-left" | "calendar";
 
 const ICON_PATHS: Record<IconName, string> = {
   grid: "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z",
@@ -22,6 +22,7 @@ const ICON_PATHS: Record<IconName, string> = {
   clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 6v6l4 2",
   warning: "M12 3 2.5 20h19z M12 9v5 M12 17h.01",
   "arrow-left": "M19 12H5 M12 19l-7-7 7-7",
+  calendar: "M4 5h16v16H4z M8 3v4 M16 3v4 M4 10h16 M8 14h2 M14 14h2 M8 17h2",
 };
 
 export function AppIcon({ name, className = "" }: { name: IconName; className?: string }) {

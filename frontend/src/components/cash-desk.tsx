@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
-import { api, messageOf, type Payment } from "@/lib/api";
+import { api, messageOf, type CashReceiptDetails, type Payment } from "@/lib/api";
 import {
   formatDateTime, paymentLabel, paymentMethodLabel, paymentTone, titleCase,
 } from "@/lib/format";
@@ -11,6 +11,16 @@ import { money } from "@/lib/shop";
 import { useOperator } from "@/components/operations-shell";
 import { canUseCashDesk, roleHome, UUID_PATTERN } from "@/lib/workspaces";
 import { Alert, EmptyState, LoadingBlock, Notice, PageHeader, StatusBadge } from "@/components/ui";
+import { CalendarField, localDateValue } from "@/components/calendar-field";
+import { useConfirm } from "@/components/confirm-dialog";
+
+const orderReferencePattern = new RegExp(`^${UUID_PATTERN}$`);
+
+function parseCashAmount(value: string) {
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(value.trim());
+  if (!match) return NaN;
+  return Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+}
 
 export function CashDesk() {
   return <Suspense fallback={<LoadingBlock label="Loading cash desk…" />}><CashDeskRoute /></Suspense>;
@@ -23,17 +33,38 @@ function CashDeskRoute() {
 
 function CashDeskForm({ initialOrder }: { initialOrder: string }) {
   const session = useOperator();
+  const confirm = useConfirm();
   const [payments, setPayments] = useState<Payment[] | null>(null);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
   const [orderId, setOrderId] = useState(initialOrder);
   const [amount, setAmount] = useState("");
+  const [receivedDate, setReceivedDate] = useState("");
+  const [reconcileError, setReconcileError] = useState("");
+  const [lookup, setLookup] = useState<{ reference: string; data?: CashReceiptDetails; error?: string } | null>(null);
   const [receipt, setReceipt] = useState<Payment | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [offset, setOffset] = useState(0);
   const [filterOrder, setFilterOrder] = useState(initialOrder);
   const [view, setView] = useState<"open" | "receipts">("open");
   const hasCashAccess = canUseCashDesk(session);
+  const reference = orderId.trim().toLowerCase();
+  const validReference = orderReferencePattern.test(reference);
+  const currentLookup = lookup?.reference === reference ? lookup : null;
+  const details = currentLookup?.data;
+  const mismatched = !!details && details.amount_cents !== details.order_total_cents;
+  const alreadyRecorded = !!details && (details.status === "paid" || !!details.receipt_status);
+
+  useEffect(() => {
+    if (!hasCashAccess || !validReference) return;
+    const controller = new AbortController();
+    api.cashReceiptDetails(reference, controller.signal).then((data) => {
+      if (!controller.signal.aborted) setLookup({ reference, data });
+    }).catch((err: unknown) => {
+      if (!controller.signal.aborted) setLookup({ reference, error: messageOf(err, "Could not check the order and payment totals.") });
+    });
+    return () => controller.abort();
+  }, [hasCashAccess, reference, validReference, reloadKey, session.id]);
 
   useEffect(() => {
     if (!hasCashAccess) return;
@@ -47,15 +78,15 @@ function CashDeskForm({ initialOrder }: { initialOrder: string }) {
   }, [hasCashAccess, session.id, reloadKey, offset, filterOrder, view]);
 
   async function verify(payment: Payment) {
-    const prompt = payment.status === "verified"
-      ? "Finalize this verified cash receipt?"
-      : `Record ${money(payment.amount_cents)} as received for order ${payment.order_id.slice(0, 8)}?`;
-    if (!window.confirm(prompt)) return;
+    const label = payment.status === "verified" ? "Finalize receipt" : "Confirm cash received";
+    if (!await confirm({ title: `${label}?`, confirmLabel: label,
+      description: <>Record <strong>{money(payment.amount_cents)}</strong> in cash for order #{payment.order_id.slice(0, 8)}.</>,
+    })) return;
     setBusyId(payment.id);
     setError("");
     setReceipt(null);
     try {
-      const result = await api.verifyPayment(payment.id);
+      const result = await api.verifyPayment(payment.id, payment.amount_cents);
       setReceipt(result);
       setPayments((previous) => (previous ?? []).filter((item) => item.id !== payment.id));
     } catch (err: unknown) {
@@ -68,31 +99,40 @@ function CashDeskForm({ initialOrder }: { initialOrder: string }) {
   async function reconcile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const receivedAt = new Date(String(new FormData(form).get("received_at")));
-    const amountCents = Math.round(Number(amount) * 100);
+    const time = String(new FormData(form).get("received_time") ?? "");
+    const receivedAt = new Date(`${receivedDate}T${time}`);
+    const amountCents = parseCashAmount(amount);
     setReceipt(null);
-    setError("");
-    if (!orderId.trim()) {
-      setError("Enter the full order reference from the receipt.");
+    setReconcileError("");
+    if (!details || mismatched || alreadyRecorded) return;
+    if (!Number.isSafeInteger(amountCents) || amountCents !== details.amount_cents) {
+      setReconcileError(`Enter the exact cash amount of ${money(details.amount_cents)} shown on the order.`);
       return;
     }
-    if (!Number.isFinite(receivedAt.valueOf()) || !Number.isSafeInteger(amountCents) || amountCents <= 0) {
-      setError("Enter the actual receipt time and a positive cash amount.");
+    if (!Number.isFinite(receivedAt.valueOf()) || receivedAt.valueOf() > Date.now()
+        || localDateValue(receivedAt) !== receivedDate || receivedAt.toTimeString().slice(0, 5) !== time) {
+      setReconcileError("Enter the local date and time the cash was received. It must be today or earlier, and cannot be in the future.");
       return;
     }
-    if (!window.confirm(`Reconcile ${money(amountCents)} received on ${receivedAt.toLocaleString()}?`)) return;
+    if (!await confirm({ title: "Reconcile this receipt?", confirmLabel: "Reconcile receipt",
+      description: <><strong>{money(amountCents)}</strong> for order #{reference.slice(0, 8)}, received {formatDateTime(receivedAt.toISOString())}.</>,
+    })) return;
     setBusyId("reconcile");
     try {
       const result = await api.reconcileCash({
-        order_id: orderId.trim(), amount_cents: amountCents, received_at: receivedAt.toISOString(),
+        order_id: reference, amount_cents: amountCents, received_at: receivedAt.toISOString(),
       });
       setReceipt(result);
       setReloadKey((key) => key + 1);
       setOrderId("");
       setAmount("");
+      setReceivedDate("");
+      setLookup(null);
       form.reset();
     } catch (err: unknown) {
-      setError(messageOf(err, "Could not reconcile this receipt."));
+      setReconcileError(messageOf(err, "Could not reconcile this receipt."));
+      setLookup(null);
+      setReloadKey((key) => key + 1);
     } finally {
       setBusyId("");
     }
@@ -101,6 +141,7 @@ function CashDeskForm({ initialOrder }: { initialOrder: string }) {
   function fillReconciliation(payment: Payment) {
     setOrderId(payment.order_id);
     setAmount((payment.amount_cents / 100).toFixed(2));
+    setReconcileError("");
     document.getElementById("reconcile-form")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
@@ -238,7 +279,7 @@ function CashDeskForm({ initialOrder }: { initialOrder: string }) {
 
         <section id="reconcile-form" className="panel scroll-mt-24" aria-labelledby="reconcile-heading">
           <h2 id="reconcile-heading" className="panel-title">Reconcile cash received earlier</h2>
-          <p className="panel-sub">For a verified payment whose cash was collected before it was recorded. Use the full order reference from the receipt.</p>
+          <p className="panel-sub">Use the full order reference to check the amount before recording cash collected earlier.</p>
           <form onSubmit={reconcile} className="grid gap-3">
             <div>
               <label className="label" htmlFor="reconcile-order">Full order reference</label>
@@ -247,13 +288,28 @@ function CashDeskForm({ initialOrder }: { initialOrder: string }) {
                 required
                 pattern={UUID_PATTERN}
                 value={orderId}
-                onChange={(event) => setOrderId(event.target.value)}
+                onChange={(event) => { setOrderId(event.target.value); setAmount(""); setReconcileError(""); }}
                 placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
                 autoComplete="off"
                 spellCheck={false}
                 className="mt-1 font-mono text-xs"
+                readOnly={!!busyId}
               />
             </div>
+            {validReference && !currentLookup && <LoadingBlock label="Checking the recorded totals…" />}
+            {currentLookup?.error && <div className="grid justify-items-start gap-2">
+              <Alert>{currentLookup.error}</Alert>
+              <button type="button" className="btn btn-secondary btn-sm" disabled={!!busyId} onClick={() => {
+                setLookup(null);
+                setReloadKey((key) => key + 1);
+              }}>Check again</button>
+            </div>}
+            {details && <div className="cash-total" role="status">
+              <span>Order total <strong>{money(details.order_total_cents)}</strong></span>
+              {mismatched && <span>Payment total <strong>{money(details.amount_cents)}</strong></span>}
+              {alreadyRecorded && <span>Cash is already recorded for this order.</span>}
+            </div>}
+            {mismatched && <Alert>The order and payment totals differ. Review the order before recording cash.</Alert>}
             <div>
               <label className="label" htmlFor="reconcile-amount">Cash amount (PKR)</label>
               <input
@@ -262,22 +318,29 @@ function CashDeskForm({ initialOrder }: { initialOrder: string }) {
                 inputMode="decimal"
                 pattern="[0-9]+([.][0-9]{1,2})?"
                 value={amount}
-                onChange={(event) => setAmount(event.target.value)}
+                onChange={(event) => { setAmount(event.target.value); setReconcileError(""); }}
                 placeholder="0.00"
                 className="mt-1"
+                readOnly={!!busyId}
               />
+              {details && !mismatched && !alreadyRecorded && <button type="button" className="link mt-2 text-sm" disabled={!!busyId} onClick={() => {
+                setAmount((details.amount_cents / 100).toFixed(2));
+                setReconcileError("");
+              }}>Use order total</button>}
             </div>
-            <div>
-              <label className="label" htmlFor="reconcile-received">When the cash was received (local time)</label>
-              <input id="reconcile-received" className="mt-1" type="datetime-local" name="received_at" required />
+            <div className="grid gap-2 sm:grid-cols-2">
+              <CalendarField label="Date received" value={receivedDate} onChange={(value) => { setReceivedDate(value); setReconcileError(""); }}
+                max={localDateValue(new Date())} required disabled={!!busyId} />
+              <label className="label">Time received (local)<input type="time" name="received_time" required readOnly={!!busyId}
+                onChange={() => setReconcileError("")} /></label>
             </div>
+            {reconcileError && <Alert>{reconcileError}</Alert>}
             <div>
-              <button type="submit" className="btn btn-primary" disabled={busyId !== ""}>
+              <button type="submit" className="btn btn-primary" disabled={!!busyId || !details || mismatched || alreadyRecorded}>
                 {busyId === "reconcile" ? <><span className="spinner" aria-hidden="true" /> Reconciling…</> : "Reconcile receipt"}
               </button>
             </div>
           </form>
-          <p className="field-hint mt-3">The amount must match the order total exactly. A confirmation prompt appears before anything is saved.</p>
         </section>
       </div>
     </main>

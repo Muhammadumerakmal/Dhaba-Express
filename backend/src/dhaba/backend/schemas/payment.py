@@ -41,6 +41,13 @@ class CashReconciliation(BaseModel):
     received_at: AwareDatetime
 
 
+class CashReceiptDetails(BaseModel):
+    order_total_cents: int
+    amount_cents: int
+    status: str
+    receipt_status: Literal["recorded", "reconciled"] | None
+
+
 class PaymentCreate(BaseModel):
     order_id: UUID
     method: Literal["advance_deposit", "cod", "pickup"]

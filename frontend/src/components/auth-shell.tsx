@@ -1,53 +1,36 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AppIcon } from "@/components/ui";
 
-/** Split-screen shell shared by the sign-in and registration pages. */
-export function AuthShell({
-  eyebrow,
-  title,
-  subtitle,
-  workspace,
-  children,
-}: {
-  eyebrow: string;
+export function AuthShell({ id, title, subtitle, children }: {
+  id: string;
   title: string;
   subtitle: string;
-  workspace?: string;
   children: ReactNode;
 }) {
   return (
-    <main className="auth-page">
-      <div className="auth-shell">
-        <aside className="auth-aside" aria-hidden="true">
-          <span className="site-brand">
-            <span className="site-brand-mark">D</span>
-            <span>Dhaba <em>Express</em></span>
-          </span>
+    <div className="auth-page">
+      <a className="skip-link" href={`#${id}`}>Skip to form</a>
+      <header className="auth-header">
+        <Link className="site-brand" href="/" aria-label="Dhaba Express home">
+          <span className="site-brand-mark" aria-hidden="true">D</span>
+          <span>Dhaba <em>Express</em></span>
+        </Link>
+        <Link className="auth-back" href="/#menu"><AppIcon name="arrow-left" /> Back to menu</Link>
+      </header>
+      <main className="auth-shell" id={id} tabIndex={-1} aria-labelledby={`${id}-title`}>
+        <div className="auth-photo" aria-hidden="true">
+          <Image src="/images/dhaba-hero.png" alt="" fill sizes="(min-width: 1160px) 516px, (min-width: 880px) 46vw, 1px" />
+        </div>
+        <div className="auth-form">
           <div>
-            <p className="eyebrow" style={{ color: "#f3c169" }}>Dhaba Express</p>
-            {workspace ? <p className="auth-aside-headline">{workspace}</p> : <>
-              <p className="auth-aside-headline">Good food, <em>made yours.</em></p>
-              <p className="auth-aside-copy">One account for ordering, live tracking, and telling us how we did.</p>
-              <ul className="auth-bullets">
-                <li><span className="bullet-icon"><AppIcon name="dish" /></span><span>Customise every dish — portion, spice, and extras.</span></li>
-                <li><span className="bullet-icon"><AppIcon name="clock" /></span><span>Follow your order from the stove to handover.</span></li>
-                <li><span className="bullet-icon"><AppIcon name="receipt" /></span><span>Edit or cancel before the kitchen starts cooking.</span></li>
-              </ul>
-            </>}
+            <h1 className="auth-title" id={`${id}-title`}>{title}</h1>
+            <p className="auth-sub">{subtitle}</p>
           </div>
-        </aside>
-        <section className="auth-form">
-          <Link className="site-brand auth-mobile-brand" href="/">
-            <span className="site-brand-mark" aria-hidden="true">D</span>
-            <span>Dhaba <em>Express</em></span>
-          </Link>
-          <p className="eyebrow">{eyebrow}</p>
-          <h1 className="auth-title">{title}</h1>
-          <p className="auth-sub">{subtitle}</p>
           {children}
-        </section>
-      </div>
-    </main>
+        </div>
+      </main>
+    </div>
   );
 }

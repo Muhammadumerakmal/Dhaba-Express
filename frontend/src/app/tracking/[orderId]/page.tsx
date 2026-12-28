@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
+
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -29,6 +31,7 @@ export default function OrderTrackingPage() {
 }
 
 function OrderTracking() {
+  const confirm = useConfirm();
   const { orderId } = useParams<{ orderId: string }>();
   const [order, setOrder] = useState<TrackingStatus | null>(null);
   const [details, setDetails] = useState<Order | null>(null);
@@ -109,7 +112,7 @@ function OrderTracking() {
   }, [orderId]);
 
   async function cancelOrder() {
-    if (!window.confirm("Cancel this order? Any reserved ingredients will be released.")) return;
+    if (!await confirm({ title: "Cancel this order?", description: "Any reserved ingredients will be released where possible.", confirmLabel: "Cancel order", cancelLabel: "Keep order", destructive: true })) return;
     setCancelling(true);
     setActionError("");
     try {
