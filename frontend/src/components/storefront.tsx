@@ -62,7 +62,7 @@ export function Storefront({ menuOnly = false }: { menuOnly?: boolean }) {
         <div className="hero-art">
           <Image className="hero-photo" src="/images/dhaba-hero.png"
             alt="Chicken karahi in a copper pan with warm naan, green chutney and sliced onions"
-            fill preload sizes="(max-width: 52rem) calc(100vw - 2rem), (max-width: 78rem) calc(58vw - 1.16rem), 706px" />
+            fill preload sizes="(max-width: 64rem) calc(100vw - 2rem), (max-width: 78rem) calc(58vw - 1.16rem), 706px" />
         </div>
       </section>}
 

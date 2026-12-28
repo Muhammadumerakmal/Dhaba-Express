@@ -305,3 +305,8 @@ T9.9 remains PARTIAL. The Vercel backup design is documented as Schedule → dur
 
 - Vercel reported `dhaba-express-backups` active and connected to the API project's Production environment only. A synthetic private Blob upload and read-back matched its SHA-256 checksum. The API project remains on Hobby with `backend/` as its root. The worker, scheduling, retention and hosted restore drill remain pending. [Deployment findings](deployment.md#backup-limitation-and-vercel-only-architecture)
 - Local backend regression passed 94 tests. Seven tests requiring dedicated PostgreSQL databases were skipped, including the isolated backup and recovery drill.
+
+### Search and homepage layout checks (2026-12-28)
+
+- Frontend unit tests passed 5 tests. Lint and the production build passed. Backend regression passed 94 tests with 7 PostgreSQL-dependent tests skipped because dedicated databases were unavailable.
+- Local Chrome checks passed for the homepage image and menu search at widths of 320, 390, 820, 834, 1024 and 1440 pixels. The audit search also passed at 320, 390 and 820 pixels with mocked API responses. The full end-to-end browser journey was not completed.
