@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { AppDialog } from "@/components/app-dialog";
 import { AppIcon } from "@/components/ui";
 
 type Confirmation = {
@@ -18,7 +19,6 @@ export function useConfirm() {
 }
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const resolve = useRef<((confirmed: boolean) => void) | null>(null);
   const [request, setRequest] = useState<Confirmation | null>(null);
 
@@ -28,26 +28,18 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     setRequest(next);
   }), []);
 
-  useEffect(() => {
-    const element = dialog.current;
-    if (request && element && !element.open) {
-      element.returnValue = "";
-      element.showModal();
-    }
-  }, [request]);
-
   return (
     <ConfirmContext.Provider value={confirm}>
       {children}
-      <dialog ref={dialog} className="app-dialog" aria-labelledby="confirm-title"
-        aria-describedby={request?.description ? "confirm-description" : undefined}
-        onClose={(event) => {
+      {request && <AppDialog titleId="confirm-title"
+        descriptionId={request.description ? "confirm-description" : undefined}
+        onClose={(value) => {
           const complete = resolve.current;
           resolve.current = null;
           setRequest(null);
-          complete?.(event.currentTarget.returnValue === "confirm");
+          complete?.(value === "confirm");
         }}>
-        {request && <form method="dialog" className="dialog-content">
+        <form method="dialog" className="dialog-content">
           <span className="dialog-icon" data-destructive={request.destructive || undefined}>
             <AppIcon name={request.destructive ? "warning" : "check"} />
           </span>
@@ -57,8 +49,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             <button className="btn btn-secondary" value="cancel" autoFocus>{request.cancelLabel ?? "Cancel"}</button>
             <button className={`btn ${request.destructive ? "btn-danger" : "btn-primary"}`} value="confirm">{request.confirmLabel}</button>
           </div>
-        </form>}
-      </dialog>
+        </form>
+      </AppDialog>}
     </ConfirmContext.Provider>
   );
 }

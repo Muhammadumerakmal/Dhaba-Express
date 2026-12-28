@@ -5,7 +5,7 @@ import { CalendarField } from "@/components/calendar-field";
 
 import { useEffect, useState, type FormEvent } from "react";
 import { api, messageOf, type Food, type SalesReport, type Zone } from "@/lib/api";
-import { formatDateTime, paymentMethodLabel, reviewStatusTone, roleLabel, titleCase } from "@/lib/format";
+import { formatDateTime, paymentMethodLabel, reviewStatusTone, roleLabel, statusLabel, titleCase } from "@/lib/format";
 import { money } from "@/lib/shop";
 import { Notice, Stars, StatusBadge } from "@/components/ui";
 import { boxClass, buttonClass, Feedback, Field, formValues, inputClass, usePagedPanel, usePanel } from "./panel";
@@ -77,6 +77,11 @@ export function StaffPanel() {
                   }}
                 />
                 Can verify cash
+              </label>
+              <label className="check-row">
+                <input type="checkbox" checked={Boolean(staff.can_manage_menu)} disabled={busy}
+                  onChange={(event) => void run(() => api.catalogPermission(staff.id, event.target.checked))} />
+                Can manage the menu
               </label>
               <button
                 className="btn btn-danger btn-sm"
@@ -274,12 +279,15 @@ export function ReportsPanel() {
   const [dateTo, setDateTo] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [menuError, setMenuError] = useState("");
+  const [menuRetry, setMenuRetry] = useState(0);
 
   useEffect(() => {
     let active = true;
-    api.adminFoods().then((menu) => { if (active) setFoods(menu); }).catch(() => {});
+    api.adminFoods().then((menu) => { if (active) { setFoods(menu); setMenuError(""); } })
+      .catch(() => { if (active) setMenuError("Dish names could not be loaded; best sellers may show shortened references."); });
     return () => { active = false; };
-  }, []);
+  }, [menuRetry]);
 
   const foodNames = new Map(foods.map((food) => [food.id, food.name]));
 
@@ -313,7 +321,7 @@ export function ReportsPanel() {
       <h2 id="reports-heading" className="panel-title">Sales reports</h2>
       <p className="panel-sub">Leave the dates blank for the full history, or pick a range to focus the report. PDF and Excel downloads use the same range.</p>
       <form
-        className="grid items-end gap-3 sm:grid-cols-[repeat(2,minmax(0,11rem))_auto]"
+        className="grid items-end gap-3 sm:grid-cols-[repeat(2,minmax(0,1fr))_auto] lg:max-w-[42rem]"
         onSubmit={(event) => { event.preventDefault(); void run("json"); }}
       >
         <CalendarField label="From" value={dateFrom} max={dateTo || undefined} onChange={setDateFrom} disabled={busy} />
@@ -325,6 +333,10 @@ export function ReportsPanel() {
         <button type="button" disabled={busy} className="btn btn-secondary btn-sm" onClick={() => void run("excel")}>Download Excel</button>
       </div>
       <div className="mt-4"><Feedback error={error} feedback="" loading={busy} /></div>
+      {menuError && <div className="mt-3 grid justify-items-start gap-2">
+        <Notice tone="amber">{menuError}</Notice>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setMenuRetry((key) => key + 1)}>Reload dish names</button>
+      </div>}
 
       {report && !busy && (
         <div className="mt-4 grid gap-4">
@@ -353,6 +365,10 @@ export function ReportsPanel() {
               empty="No completed orders in this date range."
               rows={report.sales_trend.map((row) => [row.date, `${row.orders} ${row.orders === 1 ? "order" : "orders"} · ${money(row.revenue_cents)}`])}
             />
+            <ReportGroup title="Sales by week" rows={(report.weekly_sales ?? []).map((row) => [row.date, `${row.orders} · ${money(row.revenue_cents)}`])} />
+            <ReportGroup title="Sales by month" rows={(report.monthly_sales ?? []).map((row) => [row.date.slice(0, 7), `${row.orders} · ${money(row.revenue_cents)}`])} />
+            <ReportGroup title="Order status breakdown" rows={Object.entries(report.orders_by_status ?? {}).map(([status, count]) => [statusLabel(status), String(count)])} />
+            <ReportGroup title="Staff activity" rows={(report.staff_activity ?? []).map((row) => [row.username, `${titleCase(row.action)} · ${row.count}`])} />
             <ReportGroup
               title="Best sellers"
               empty="No dishes sold in this range."
@@ -375,7 +391,7 @@ export function ReportsPanel() {
               ])}
             />
             <ReportGroup
-              title="Cash payments"
+              title="Payments"
               empty="No payments recorded in this range."
               rows={report.payment_reports.map((row) => [
                 paymentMethodLabel(row.method),
@@ -476,7 +492,11 @@ export function BackupPanel() {
         type="button"
         className={buttonClass}
         disabled={panel.busy || !panel.data}
-        onClick={() => void panel.run(api.createBackup.bind(api), "Backup created.")}
+        onClick={async () => {
+          if (await confirm({ title: "Create a database backup?", description: "This saves a snapshot to the configured private backup storage.", confirmLabel: "Create backup" })) {
+            void panel.run(() => api.createBackup(), "Backup created.");
+          }
+        }}
       >
         {panel.busy ? "Working…" : "Create backup"}
       </button>

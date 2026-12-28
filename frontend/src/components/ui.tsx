@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import type { ReactNode } from "react";
 import { dishVisual, type BadgeTone } from "@/lib/format";
 
@@ -34,15 +35,20 @@ export function AppIcon({ name, className = "" }: { name: IconName; className?: 
 }
 
 /** Abstract decorative dish tile; actual menu data remains API-driven. */
-export function DishVisual({ name, size = "md", badge }: { name: string; size?: "sm" | "md"; badge?: string }) {
+export function DishVisual({ name, size = "md", badge, imageUrl }: {
+  name: string; size?: "sm" | "md"; badge?: string; imageUrl?: string | null;
+}) {
   const { tone } = dishVisual(name);
   if (size === "sm") {
-    return <span className="dish-visual dish-visual-sm" data-tone={tone} aria-hidden="true"><span className="dish-plate-mark" /></span>;
+    return <span className="dish-visual dish-visual-sm" data-tone={tone} aria-hidden="true">
+      {imageUrl ? <Image src={imageUrl} fill sizes="72px" className="object-cover" alt="" /> : <span className="dish-plate-mark" />}
+    </span>;
   }
   return (
     <div className="dish-visual" data-tone={tone} aria-hidden="true">
       {badge && <span className="dish-visual-badge">{badge}</span>}
-      <span className="dish-plate-art"><span /></span>
+      {imageUrl ? <Image src={imageUrl} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 45vw, 360px" className="object-cover" alt="" />
+        : <span className="dish-plate-art"><span /></span>}
     </div>
   );
 }
@@ -105,6 +111,25 @@ export function LoadingBlock({ label }: { label: string }) {
       <span className="spinner" aria-hidden="true" />
       {label}
     </p>
+  );
+}
+
+export function LoadingScreen({ label, detail }: { label: string; detail?: string }) {
+  return (
+    <div className="loading-screen" role="status" aria-live="polite">
+      <div className="loading-screen-card">
+        <div className="loading-screen-brand" aria-hidden="true">
+          <span className="site-brand-mark">D</span>
+        </div>
+        <p className="eyebrow">Dhaba Express</p>
+        <h1 className="loading-screen-title">{label}</h1>
+        {detail && <p className="loading-screen-detail">{detail}</p>}
+        <p className="loading-row loading-screen-row">
+          <span className="spinner" aria-hidden="true" />
+          Please wait
+        </p>
+      </div>
+    </div>
   );
 }
 

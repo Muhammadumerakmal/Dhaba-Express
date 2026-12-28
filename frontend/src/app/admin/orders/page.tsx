@@ -20,26 +20,26 @@ const FILTER_LABELS: Record<Filter, string> = {
   cancelled: "Cancelled / rejected",
 };
 
-const PAGE_SIZE = 25;
-
 export default function AdminOrdersPage() {
   const confirm = useConfirm();
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [status, setStatus] = useState("");
+  const [pageSize, setPageSize] = useState(25);
   const [offset, setOffset] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
-    api.getAdminOrders({ stage: filter === "all" ? undefined : filter, skip: offset, limit: PAGE_SIZE }).then((data) => {
+    api.getAdminOrders({ status: status || undefined, stage: filter === "all" ? undefined : filter, skip: offset, limit: pageSize }).then((data) => {
       if (active) { setOrders(data); setError(""); }
     }).catch((err: unknown) => {
       if (active) setError(messageOf(err, "Could not load orders."));
     });
     return () => { active = false; };
-  }, [filter, offset, reloadKey]);
+  }, [filter, status, offset, pageSize, reloadKey]);
 
   async function update(order: Order, action: string) {
     const shortId = order.id.slice(0, 8);
@@ -60,7 +60,7 @@ export default function AdminOrdersPage() {
       } else {
         await api.updateOrderStatus(order.id, action);
       }
-      setOrders(await api.getAdminOrders({ stage: filter === "all" ? undefined : filter, skip: offset, limit: PAGE_SIZE }));
+      reload();
     } catch (err: unknown) {
       setError(messageOf(err, "Could not update the order."));
     } finally {
@@ -73,12 +73,14 @@ export default function AdminOrdersPage() {
     setReloadKey((key) => key + 1);
   }
 
-  function changeView(nextFilter: Filter, nextOffset: number) {
-    if (nextFilter === filter && nextOffset === offset) return;
+  function changeView(nextFilter: Filter, nextOffset: number, nextStatus = status, nextSize = pageSize) {
+    if (nextFilter === filter && nextOffset === offset && nextStatus === status && nextSize === pageSize) return;
     setOrders(null);
     setError("");
     setFilter(nextFilter);
     setOffset(nextOffset);
+    setStatus(nextStatus);
+    setPageSize(nextSize);
   }
   const visible = orders ?? [];
 
@@ -103,13 +105,27 @@ export default function AdminOrdersPage() {
             key={key}
             type="button"
             className="chip"
-            aria-pressed={filter === key}
-            onClick={() => changeView(key, 0)}
+            aria-pressed={filter === key && !status}
+            onClick={() => changeView(key, 0, "")}
             disabled={!!busyId}
           >
             {FILTER_LABELS[key]}
           </button>
         ))}
+      </div>
+      <div className="order-filter-row">
+        <label className="label">Status
+          <select value={status} disabled={!!busyId} onChange={(event) => changeView("all", 0, event.target.value)}>
+            <option value="">All statuses</option>
+            {["waiting", "preparing", "cooked", "ready", "out_for_delivery", ...FINAL_ORDER_STATUSES].map((value) =>
+              <option value={value} key={value}>{statusLabel(value)}</option>)}
+          </select>
+        </label>
+        <label className="label">Orders per page
+          <select value={pageSize} disabled={!!busyId} onChange={(event) => changeView(filter, 0, status, Number(event.target.value))}>
+            {[10, 25, 50].map((size) => <option key={size} value={size}>{size}</option>)}
+          </select>
+        </label>
       </div>
 
       {error && (
@@ -138,10 +154,10 @@ export default function AdminOrdersPage() {
       {orders && visible.length === 0 && (
         <EmptyState icon="receipt" title="No orders in this view">
           <p>
-            {filter === "all" && offset === 0 ? "New customer orders will appear here." : "Choose another stage or page."}
+            {filter === "all" && !status && offset === 0 ? "New customer orders will appear here." : "Try another status or page."}
           </p>
-          {filter !== "all" && (
-            <button type="button" className="btn btn-secondary" onClick={() => changeView("all", 0)}>Show all orders</button>
+          {(filter !== "all" || status) && (
+            <button type="button" className="btn btn-secondary" onClick={() => changeView("all", 0, "")}>Show all orders</button>
           )}
         </EmptyState>
       )}
@@ -155,6 +171,7 @@ export default function AdminOrdersPage() {
               : order.status === "out_for_delivery" ? "delivered" : null;
             const next = ({ waiting: "preparing", preparing: "cooked", cooked: "ready" } as Record<string, string>)[order.status] ?? fulfillment;
             const canConfirmCash = Boolean(order.payment_status)
+              && order.payment_method !== "sandbox"
               && order.payment_status !== "paid"
               && !["cancelled", "rejected"].includes(order.status);
             const busy = busyId.startsWith(`${order.id}:`);
@@ -196,6 +213,7 @@ export default function AdminOrdersPage() {
                     <strong>Deliver to</strong> {order.delivery_address}
                   </p>
                 )}
+                {order.special_instructions && <p className="m-0 wrap-anywhere text-sm"><strong>Kitchen instructions</strong> {order.special_instructions}</p>}
 
                 <div className="order-meta">
                   <span>Subtotal {money(order.subtotal_cents)}</span>
@@ -258,9 +276,9 @@ export default function AdminOrdersPage() {
           })}
         </ul>
       )}
-      {(offset > 0 || visible.length === PAGE_SIZE) && <div className="operations-pagination">
-        <button className="btn btn-secondary btn-sm" type="button" disabled={!offset || !!busyId} onClick={() => changeView(filter, offset - PAGE_SIZE)}>Previous</button>
-        <button className="btn btn-secondary btn-sm" type="button" disabled={visible.length < PAGE_SIZE || !!busyId} onClick={() => changeView(filter, offset + PAGE_SIZE)}>Next</button>
+      {(offset > 0 || visible.length === pageSize) && <div className="operations-pagination">
+        <button className="btn btn-secondary btn-sm" type="button" disabled={!offset || !!busyId} onClick={() => changeView(filter, offset - pageSize)}>Previous</button>
+        <button className="btn btn-secondary btn-sm" type="button" disabled={visible.length < pageSize || !!busyId} onClick={() => changeView(filter, offset + pageSize)}>Next</button>
       </div>}
     </main>
   );

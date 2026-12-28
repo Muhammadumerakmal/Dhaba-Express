@@ -42,10 +42,16 @@ From `backend/`, run `uv run pytest -p no:cacheprovider -q` for local SQLite reg
 
 Run `npm run lint` and `npm run build` from `frontend/`. For a Windows environment that blocks Next.js child process spawning, set `DHABA_BUILD_WORKER_THREADS=1` before the build. This selects Next.js worker threads and its TypeScript API checker. If the build cannot access the roaming telemetry directory, use `NEXT_TELEMETRY_DISABLED=1` and an `APPDATA` directory writable by the build.
 
+## Development containers
+
+Set `DHABA_LOCAL_DB_PASSWORD` to a URL-safe development password and `DHABA_LOCAL_SECRET` to a unique value of at least 32 characters. Run `docker compose up --build`. The migration service prepares the PostgreSQL database before the API starts. The storefront and API bind to loopback on ports 3000 and 8000. Run `docker compose --profile backups up --build` to include the daily scheduler and its private named volume. Use `DHABA_LOCAL_SANDBOX=true` only in an isolated test environment.
+
+The browser suite runs with `npm run test:e2e` from `frontend/`. Point `DHABA_E2E_WEB_URL` and `DHABA_E2E_API_URL` at the dedicated, migrated loopback environment. Set `DHABA_E2E_BROWSER` to an installed Chromium executable or install the browser with Playwright. Supply the synthetic `SEED_ADMIN_PASSWORD` and `SEED_KITCHEN1_PASSWORD` through the test process environment.
+
 ## Deployment configuration
 
-The frontend and FastAPI backend are prepared as Vercel Services in one Vercel project, with Neon PostgreSQL. Configure the API service host and `NEXT_PUBLIC_API_URL` as described in `docs/deployment.md`. Apply Alembic migrations on the direct Neon connection before routing traffic and check `/health` after rollout. Set the backend CORS origin allowlist to exact deployed frontend URLs. Keep the WebSocket query-token setting disabled for the browser application.
+The existing production frontend and FastAPI deployments use separate Vercel projects rooted at `frontend/` and `backend/`, with Neon PostgreSQL behind the API. Set `NEXT_PUBLIC_API_URL` to the HTTPS API alias. Apply Alembic migrations using a direct Neon connection before promoting either service. Check `/health`, the frontend origin allowlist and the secure tracking transports on the staged API before promotion. [Deployment instructions](docs/deployment.md)
 
-For the reduced V1 launch, set `DELIVERY_ENABLED=false` and `WEATHER_ESTIMATES_ENABLED=false`. Pickup remains available; delivery fees and map/weather provider calls are disabled. These two V1 features are deferred, not removed. Do not enable customer traffic until PostgreSQL concurrency, backup recovery, TCP WebSockets and interactive customer/staff acceptance have passed.
+Delivery, weather, Cloudinary uploads and sandbox payments are configurable. Sandbox payments are for isolated exercises and are disabled on Vercel production. Signed uploads need all three `CLOUDINARY_*` settings. Set both refresh-cookie flags only when the browser storefront and API use same-site HTTPS domains with the exact storefront origin allowed. Explicit bearer auth is supported for separate sites and MCP clients.
 
 The [task checklist](docs/tasks.md) records verified work, remaining V1 requirements and environment blockers.

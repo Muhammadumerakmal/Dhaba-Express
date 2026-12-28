@@ -10,16 +10,32 @@ export default function ReviewsPage() {
   const [reviews, setReviews] = useState<PublicReview[] | null>(null);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   useEffect(() => {
     let active = true;
     api.publicReviews().then((result) => {
-      if (active) { setReviews(result); setError(""); }
+      if (active) { setReviews(result); setError(""); setHasMore(result.length >= 25); }
     }).catch((err: unknown) => {
       if (active) setError(messageOf(err, "Could not load reviews."));
     });
     return () => { active = false; };
   }, [reloadKey]);
+
+  async function loadMore() {
+    if (loadingMore || !reviews || reviews.length === 0) return;
+    setLoadingMore(true);
+    try {
+      const next = await api.publicReviews(reviews.length);
+      setReviews((previous) => (next.length ? [...(previous ?? []), ...next] : previous));
+      setHasMore(next.length >= 25);
+    } catch {
+      setError("Could not load more reviews. Try again.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   const count = reviews?.length ?? 0;
   const average = count ? reviews!.reduce((sum, review) => sum + review.rating, 0) / count : 0;
@@ -105,6 +121,14 @@ export default function ReviewsPage() {
               </article>
             ))}
           </div>
+
+          {count > 0 && hasMore && (
+            <div className="mt-4 text-center">
+              <button type="button" className="btn btn-secondary" disabled={loadingMore} onClick={() => void loadMore()}>
+                {loadingMore ? <><span className="spinner" aria-hidden="true" /> Loading more…</> : "Load more"}
+              </button>
+            </div>
+          )}
 
           <p className="muted-sm mt-5 text-center">
             Finished an order? Leave a review from <Link className="link" href="/orders">My orders</Link>.

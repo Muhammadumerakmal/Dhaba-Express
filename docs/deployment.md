@@ -1,8 +1,22 @@
 # Vercel and Neon deployment plan
 
-## Target topology
+## Current production topology and release sequence
 
-Deploy the Next.js frontend and FastAPI backend as two Vercel Services in one Vercel project. Keep PostgreSQL on Neon. Use an API custom hostname routed to the FastAPI service and the normal project/custom hostname routed to Next.js. This avoids collisions: Next.js owns page paths such as `/orders`, while the API already uses unversioned paths such as `/orders` and `/auth`, and its WebSocket path is `/ws/orders/{id}`.
+Vercel project inspection confirmed the storefront at `dhaba-express.vercel.app` and the FastAPI service at `dhaba-express-jc45-seven.vercel.app`. The backend project root is `backend/`. Keep these separate production projects and configure the storefront's API base URL at build time. The per-project `vercel.json` files pause automatic promotion from `main` while this release needs a direct Neon migration. Source pushes can continue while the previous release serves traffic. [Vercel Git configuration](https://vercel.com/docs/project-configuration/git-configuration)
+
+1. Run `uv run alembic upgrade head` in a trusted release runner with an injected direct Neon migration credential. Confirm Alembic head `dfb6c41ba780`. The candidate readiness check expects the migrated schema. Existing releases can operate while the additive migrations are applied.
+2. Build staged production deployments for the existing projects with `vercel deploy --prod --skip-domain`. Test the unique deployment URLs and inspect the logs. Exercise authenticated workflows and recovery on an isolated preview Neon database. Check production `/health` and read-only public endpoints before moving domain assignments.
+3. Promote the verified API and then the storefront. Smoke-test both public aliases with the intended revision and verify `NEXT_PUBLIC_API_URL`, CORS and WSS. Restore normal `main` deployment settings after the migration window if deployment checks enforce compatibility. [Staged production deployments](https://vercel.com/docs/deployments/promoting-a-deployment)
+
+The browser uses explicit bearer access tokens. Turn on `AUTH_REFRESH_COOKIE_ENABLED` and `NEXT_PUBLIC_REFRESH_COOKIE_ENABLED` together only for same-site storefront and API domains. Set `JWT_ISSUER` and `JWT_AUDIENCE` per environment. Vercel production uses PostgreSQL-backed rate-limit counters when SlowAPI is configured with its in-memory default. API consumers must sign in again after their pre-rotation refresh token expires or is rejected.
+
+MCP uses Streamable HTTP at `/mcp` with a Dhaba access token in the `Authorization` header. The tools list available menu items, check a dish, return a customer's own order status or return an admin-only sales summary. If a browser client sends an `Origin` header, it must match the API origin allowlist. [MCP transport](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports)
+
+`backend/Dockerfile` includes PostgreSQL 17 utilities. The Compose backup scheduler writes one daily archive per UTC day on a persistent private volume and verifies replacement integrity before retention. Use one scheduler replica and configure alerting on failed jobs. The same backend supports an admin-authorized restore to a separately configured empty `_restore_test` database. The current Vercel function service requires provisioned durable storage and a compatible external backup runner for those operations.
+
+## Optional combined Services topology
+
+The repository-level configuration also describes a possible combined Vercel Services project with a dedicated API custom hostname. The existing separate production projects are the active topology. The combined project needs a dedicated, approved API hostname before use.
 
 Vercel Services are currently Beta. Service build/runtime wiring is prepared in the repository-level [`vercel.json`](../vercel.json). Replace the example API host `api.dhaba.example.com` with the actual API custom domain before linking/deploying the Vercel project. Add that domain and the frontend domain to the same project. Requests to the API hostname route to the FastAPI Service; other hosts fall through to Next.js. No Vercel project or domain was created as part of this preparation.
 

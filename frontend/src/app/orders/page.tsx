@@ -325,6 +325,7 @@ function LineEditor({ item, busy, submit }: {
   const [editing, setEditing] = useState(false);
   const [food, setFood] = useState<Food | null>(null);
   const [optionsError, setOptionsError] = useState("");
+  const [optionsRetry, setOptionsRetry] = useState(0);
   const [checked, setChecked] = useState(item.customization_ids);
 
   useEffect(() => {
@@ -333,11 +334,11 @@ function LineEditor({ item, busy, submit }: {
     api.getFood(item.food_id).then((data) => { if (active) setFood(data); })
       .catch(() => { if (active) setOptionsError("Current customization options are unavailable."); });
     return () => { active = false; };
-  }, [editing, item.food_id]);
+  }, [editing, item.food_id, optionsRetry]);
 
   if (!editing) {
     return (
-      <button type="button" className="btn btn-ghost btn-sm ml-2" disabled={busy} onClick={() => setEditing(true)}>
+      <button type="button" className="btn btn-ghost btn-sm ml-2" disabled={busy} onClick={() => { setOptionsError(""); setEditing(true); }}>
         Edit
       </button>
     );
@@ -378,7 +379,10 @@ function LineEditor({ item, busy, submit }: {
       {!food && !optionsError && (
         <p role="status" className="loading-row"><span className="spinner" aria-hidden="true" />Loading customization options…</p>
       )}
-      {optionsError && <p className="field-hint">{optionsError}</p>}
+      {optionsError && <div className="grid justify-items-start gap-2">
+        <p role="alert" className="m-0 text-sm text-danger">{optionsError} Reload options before saving this item.</p>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOptionsRetry((key) => key + 1)}>Reload options</button>
+      </div>}
       {food && food.customizations.length > 0 && (
         <fieldset className="m-0 border-0 p-0">
           <legend className="menu-option-label">Customizations</legend>
@@ -407,7 +411,7 @@ function LineEditor({ item, busy, submit }: {
         </fieldset>
       )}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className="btn btn-primary btn-sm" disabled={busy || (!food && !optionsError)}>
+        <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !food}>
           Save changes
         </button>
         <button

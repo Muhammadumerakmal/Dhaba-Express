@@ -29,6 +29,7 @@ const PAYMENT_METHOD_LABELS: Record<string, string> = {
   cod: "Cash on delivery",
   advance_deposit: "Advance cash deposit",
   online: "Online payment",
+  sandbox: "Sandbox payment",
 };
 
 const PORTION_LABELS: Record<string, string> = {

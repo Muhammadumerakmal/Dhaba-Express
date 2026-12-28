@@ -128,7 +128,7 @@ function AssignmentsPanel() {
             </table>
           </div>
         )}
-        <div className="operations-pagination" aria-label="Assignment pages">
+        <div className="operations-pagination" role="group" aria-label="Assignment pages">
           <button className="btn btn-secondary btn-sm" disabled={!offset || panel.busy} onClick={() => setOffset(offset - 50)}>Previous</button>
           <button className="btn btn-secondary btn-sm" disabled={panel.data.tasks.length < 50 || panel.busy} onClick={() => setOffset(offset + 50)}>Next</button>
         </div>

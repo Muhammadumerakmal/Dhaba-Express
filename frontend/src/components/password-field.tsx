@@ -3,7 +3,7 @@
 import { useState, type KeyboardEvent } from "react";
 import { AppIcon } from "@/components/ui";
 
-export function PasswordField({ id, autoComplete, minLength, hint, invalid, errorId, readOnly }: {
+export function PasswordField({ id, autoComplete, minLength, hint, invalid, errorId, readOnly, disabled }: {
   id: string;
   autoComplete: "current-password" | "new-password";
   minLength?: number;
@@ -11,6 +11,7 @@ export function PasswordField({ id, autoComplete, minLength, hint, invalid, erro
   invalid?: boolean;
   errorId?: string;
   readOnly?: boolean;
+  disabled?: boolean;
 }) {
   const [visible, setVisible] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
@@ -39,6 +40,7 @@ export function PasswordField({ id, autoComplete, minLength, hint, invalid, erro
           minLength={minLength}
           maxLength={128}
           readOnly={readOnly}
+          disabled={disabled}
           aria-invalid={invalid || undefined}
           aria-describedby={description || undefined}
           onKeyDown={trackCapsLock}

@@ -1,10 +1,13 @@
 "use client";
 
 import { useConfirm } from "@/components/confirm-dialog";
-
+import { AppDialog } from "@/components/app-dialog";
+import { DishConfiguration, QuantityControl } from "@/components/menu-card";
+import { useToast } from "@/components/toast";
 import Link from "next/link";
+import { useId, useState } from "react";
 import { portionLabel } from "@/lib/format";
-import { lineTotal, money, saveCart, useCart, useUser, type CartItem } from "@/lib/shop";
+import { cartLineKey, lineTotal, money, saveCart, useCart, useUser, type CartItem } from "@/lib/shop";
 import { AppIcon, DishVisual, EmptyState, LoadingBlock, Notice, PageHeader } from "@/components/ui";
 
 function unitPrice(item: CartItem) {
@@ -15,8 +18,28 @@ function unitPrice(item: CartItem) {
 
 export default function CartPage() {
   const confirm = useConfirm();
+  const toast = useToast();
   const cart = useCart();
   const user = useUser();
+  const titleId = useId();
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+  const editingIndex = cart?.findIndex((item) => cartLineKey(item) === editingKey) ?? -1;
+  const editing = cart?.[editingIndex];
+
+  function saveLine(item: CartItem) {
+    if (!cart || editingIndex < 0) return "This selection changed. Open it again from your bag.";
+    const key = cartLineKey(item);
+    const matchingIndex = cart.findIndex((line, index) => index !== editingIndex && cartLineKey(line) === key);
+    const matching = cart[matchingIndex];
+    if (matching && matching.quantity + item.quantity > 20) {
+      return "This would combine more than 20 into one selection. Reduce the quantity to save.";
+    }
+    saveCart(cart.map((line, index) => index === editingIndex
+      ? { ...item, quantity: item.quantity + (matching?.quantity ?? 0) }
+      : line).filter((_, index) => index !== matchingIndex));
+    setEditingKey(null);
+    toast({ id: "bag", tone: "success", message: `Updated ${item.food.name} in your bag.` });
+  }
 
   function changeQuantity(index: number, quantity: number) {
     if (!cart) return;
@@ -26,7 +49,9 @@ export default function CartPage() {
 
   function remove(index: number) {
     if (!cart) return;
+    const item = cart[index];
     saveCart(cart.filter((_, position) => position !== index));
+    toast({ id: "bag", tone: "info", message: `Removed ${item.food.name} from your bag.` });
   }
 
   async function clearBag() {
@@ -43,7 +68,7 @@ export default function CartPage() {
         eyebrow="Your order"
         title="Your bag"
         subtitle="Check your dishes, adjust quantities, and head to checkout when everything looks right."
-        back={{ href: "/", label: "Continue browsing" }}
+        back={{ href: "/menu", label: "Continue browsing" }}
         actions={cart?.length ? (
           <button type="button" className="btn btn-ghost btn-sm" onClick={clearBag}>Clear bag</button>
         ) : undefined}
@@ -54,7 +79,7 @@ export default function CartPage() {
       {cart?.length === 0 && (
         <EmptyState icon="dish" title="Your bag is waiting for something good">
           <p>Browse the menu, pick your favourites, and they will show up here.</p>
-          <Link className="btn btn-primary" href="/">Browse the menu</Link>
+          <Link className="btn btn-primary" href="/menu">Browse the menu</Link>
         </EmptyState>
       )}
 
@@ -70,39 +95,24 @@ export default function CartPage() {
               return (
                 <div className="cart-line" key={`${item.food.id}-${item.portion_size}-${item.customization_ids.join("-")}-${index}`}>
                   <div className="cart-line-main">
-                    <DishVisual name={item.food.name} size="sm" />
+                    <DishVisual name={item.food.name} size="sm" imageUrl={item.food.image_url} />
                     <div className="min-w-0">
                       <p className="cart-line-title">{item.food.name}</p>
                       <div className="cart-line-metas">
                         <span className="mini-tag">{portionLabel(item.portion_size)} portion</span>
                         {selected.map((option) => (
                           <span className="mini-tag" key={option.id}>
-                            {option.name}{option.price_delta ? ` · +${money(option.price_delta)}` : ""}
+                            {option.name}{option.price_delta ? ` · ${option.price_delta > 0 ? "+" : "−"}${money(Math.abs(option.price_delta))}` : ""}
                           </span>
                         ))}
                       </div>
                       <p className="muted-sm mt-1">{money(unitPrice(item))} each</p>
+                      <button className="link cart-edit-link" type="button" aria-label={`Edit ${item.food.name}`}
+                        onClick={() => setEditingKey(cartLineKey(item))}>Edit selection</button>
                     </div>
                   </div>
-                  <div className="qty" role="group" aria-label={`Quantity for ${item.food.name}`}>
-                    <button
-                      type="button"
-                      aria-label={`Decrease ${item.food.name} quantity`}
-                      disabled={item.quantity <= 1}
-                      onClick={() => changeQuantity(index, item.quantity - 1)}
-                    >
-                      −
-                    </button>
-                    <span aria-live="polite" aria-label={`${item.quantity} in bag`}>{item.quantity}</span>
-                    <button
-                      type="button"
-                      aria-label={`Increase ${item.food.name} quantity`}
-                      disabled={item.quantity >= 20}
-                      onClick={() => changeQuantity(index, item.quantity + 1)}
-                    >
-                      +
-                    </button>
-                  </div>
+                  <QuantityControl name={item.food.name} quantity={item.quantity}
+                    onChange={(quantity) => changeQuantity(index, quantity)} />
                   <span className="cart-line-price">{money(lineTotal(item))}</span>
                   <button
                     type="button"
@@ -117,7 +127,7 @@ export default function CartPage() {
               );
             })}
             <p className="muted-sm mt-4 border-t border-dashed border-[var(--line)] pt-4">
-              Max 20 of the same dish per line, up to 50 lines. <Link className="link" href="/">Add another dish</Link>
+              <Link className="link" href="/menu">Add another dish</Link>
             </p>
           </section>
 
@@ -132,15 +142,11 @@ export default function CartPage() {
               ))}
             </ul>
             <div className="summary-row">
-              <span>Subtotal</span>
-              <span>{money(subtotal)}</span>
-            </div>
-            <div className="summary-row">
               <span>Tax &amp; delivery</span>
               <span>Calculated at checkout</span>
             </div>
             <div className="summary-row total">
-              <span>Subtotal now</span>
+              <span>Subtotal</span>
               <span>{money(subtotal)}</span>
             </div>
 
@@ -151,7 +157,7 @@ export default function CartPage() {
                   <Link className="btn btn-primary btn-lg btn-block" href="/login?next=/checkout">Sign in to checkout</Link>
                 </>
               )}
-              {!user && <Link className="btn btn-secondary btn-block" href="/">Keep browsing</Link>}
+              {!user && <Link className="btn btn-secondary btn-block" href="/menu">Keep browsing</Link>}
               {user?.role === "customer" && (
                 <Link className="btn btn-primary btn-lg btn-block" href="/checkout">Proceed to checkout →</Link>
               )}
@@ -165,6 +171,15 @@ export default function CartPage() {
           </aside>
         </div>
       )}
+      {editing && <AppDialog titleId={titleId} onClose={() => setEditingKey(null)}>
+        <div className="dialog-content">
+          <div className="dialog-heading">
+            <h2 id={titleId}>Edit {editing.food.name}</h2>
+            <form method="dialog"><button className="toast-dismiss" aria-label="Close selection editor" autoFocus>×</button></form>
+          </div>
+          <DishConfiguration key={editingKey} food={editing.food} initial={editing} submit="Save selection" onSave={saveLine} />
+        </div>
+      </AppDialog>}
     </main>
   );
 }

@@ -2,20 +2,21 @@
 
 import { useConfirm } from "@/components/confirm-dialog";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
-  api, API_BASE_URL, isTemporaryApiFailure, messageOf, type Order, type TrackingStatus,
+  api, API_BASE_URL, isTemporaryApiFailure, messageOf, type Order, type OrderEvent, type TrackingStatus,
 } from "@/lib/api";
 import {
   formatDateTime, paymentLabel, portionLabel, statusLabel, timeAgo,
 } from "@/lib/format";
 import { money } from "@/lib/shop";
 import { Alert, AppIcon, LoadingBlock, Notice, PageHeader } from "@/components/ui";
+import { ElapsedTime, EstimateTimer } from "@/components/operational-timer";
+import { CopyButton } from "@/components/copy-button";
 
 const FINAL_STATUSES = ["delivered", "picked_up", "cancelled", "rejected"];
-const EARLY_STATUSES = ["placed", "confirmed", "waiting"];
 
 export default function OrderTrackingPage() {
   return (
@@ -36,30 +37,59 @@ function OrderTracking() {
   const [order, setOrder] = useState<TrackingStatus | null>(null);
   const [details, setDetails] = useState<Order | null>(null);
   const [error, setError] = useState("");
+  const [summaryError, setSummaryError] = useState("");
+  const [retryKey, setRetryKey] = useState(0);
   const [connected, setConnected] = useState(false);
+  const [clockOffset, setClockOffset] = useState(0);
   const [cancelling, setCancelling] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [paying, setPaying] = useState(false);
+  const [sandboxMessage, setSandboxMessage] = useState("");
+  const paymentAttempt = useRef<{ outcome: "succeed" | "fail"; key: string } | null>(null);
 
   useEffect(() => {
     let active = true;
-    api.getOrder(orderId).then((data) => { if (active) setDetails(data); }).catch(() => {});
+    api.getOrder(orderId).then((data) => { if (active) setDetails(data); })
+      .catch(() => { if (active) setSummaryError("Order items and totals could not be loaded."); });
     return () => { active = false; };
-  }, [orderId]);
+  }, [orderId, retryKey]);
 
   useEffect(() => {
     let stopped = false;
     let socket: WebSocket | undefined;
     let reconnect: ReturnType<typeof setTimeout> | undefined;
     let failures = 0;
+    let finished = false;
+    const stream = new AbortController();
 
     function retry() {
-      if (stopped) return;
+      if (stopped || finished) return;
       setConnected(false);
       const delay = Math.min(3000 * (2 ** Math.min(failures++, 4)), 30000);
       reconnect = setTimeout(readCurrent, delay);
     }
 
-    function connect() {
+    function applyUpdate(update: OrderEvent) {
+      if (stopped || !update || typeof update.status !== "string" || typeof update.updated_at !== "string") return;
+      failures = 0;
+      finished = FINAL_STATUSES.includes(update.status);
+      setConnected(true);
+      setOrder((previous) => previous && {
+        ...previous,
+        current_status: update.status,
+        last_updated: update.updated_at,
+        preparation_block_reason: update.preparation_block_reason ?? null,
+        estimated_preparation_seconds: update.estimated_preparation_seconds ?? previous.estimated_preparation_seconds,
+        estimated_ready_at: update.estimated_ready_at === undefined ? previous.estimated_ready_at : update.estimated_ready_at,
+      });
+      if (update.payment_status !== undefined) {
+        const status = update.payment_status;
+        setDetails((previous) => previous ? { ...previous, payment_status: status } : previous);
+      }
+      if (finished) socket?.close();
+    }
+
+    function connectSocket() {
       const token = localStorage.getItem("access_token");
       if (stopped) return;
       if (!token) {
@@ -70,24 +100,11 @@ function OrderTracking() {
       url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
       socket = new WebSocket(url, ["dhaba-orders", token]);
       socket.onmessage = (message) => {
-        let update: { status?: string; updated_at?: string; preparation_block_reason?: string | null; estimated_preparation_seconds?: number };
         try {
-          update = JSON.parse(message.data);
+          applyUpdate(JSON.parse(message.data));
         } catch {
           socket?.close(1000, "Unreadable update");
-          return;
         }
-        if (!update || typeof update.status !== "string" || typeof update.updated_at !== "string") return;
-        const { status, updated_at } = update;
-        failures = 0;
-        setConnected(true);
-        setOrder((previous) => previous && {
-          ...previous,
-          current_status: status,
-          last_updated: updated_at,
-          preparation_block_reason: update.preparation_block_reason ?? null,
-          estimated_preparation_seconds: update.estimated_preparation_seconds ?? previous.estimated_preparation_seconds,
-        });
       };
       socket.onclose = retry;
     }
@@ -95,9 +112,13 @@ function OrderTracking() {
     function readCurrent() {
       api.trackOrder(orderId).then((data) => {
         if (stopped) return;
+        if (data.checked_at && Number.isFinite(Date.parse(data.checked_at))) setClockOffset(Date.parse(data.checked_at) - Date.now());
         setOrder(data);
         setError("");
-        connect();
+        finished = FINAL_STATUSES.includes(data.current_status);
+        if (!finished) void api.streamOrder(orderId, stream.signal, applyUpdate).then(retry).catch(() => {
+          if (!stopped && !finished) connectSocket();
+        });
       }).catch((err: unknown) => {
         if (stopped) return;
         setError(messageOf(err, "Could not load this order."));
@@ -108,8 +129,8 @@ function OrderTracking() {
 
     readCurrent();
 
-    return () => { stopped = true; clearTimeout(reconnect); socket?.close(); };
-  }, [orderId]);
+    return () => { stopped = true; clearTimeout(reconnect); stream.abort(); socket?.close(); };
+  }, [orderId, retryKey]);
 
   async function cancelOrder() {
     if (!await confirm({ title: "Cancel this order?", description: "Any reserved ingredients will be released where possible.", confirmLabel: "Cancel order", cancelLabel: "Keep order", destructive: true })) return;
@@ -127,6 +148,26 @@ function OrderTracking() {
       setActionError(messageOf(err, "Could not cancel this order."));
     } finally {
       setCancelling(false);
+    }
+  }
+
+  async function simulatePayment(outcome: "succeed" | "fail") {
+    if (paying) return;
+    if (paymentAttempt.current?.outcome !== outcome) {
+      paymentAttempt.current = { outcome, key: crypto.randomUUID() };
+    }
+    setPaying(true);
+    setActionError("");
+    setSandboxMessage("");
+    try {
+      const result = await api.sandboxPayment(orderId, outcome, paymentAttempt.current.key);
+      paymentAttempt.current = null;
+      setDetails((previous) => previous ? { ...previous, payment_status: result.status } : previous);
+      setSandboxMessage(result.status === "paid" ? "Sandbox payment approved." : "Sandbox payment failed. You can retry.");
+    } catch (cause: unknown) {
+      setActionError(messageOf(cause, "Sandbox payment could not be completed."));
+    } finally {
+      setPaying(false);
     }
   }
 
@@ -149,7 +190,7 @@ function OrderTracking() {
         { label: "Order received", hint: "We have your order and payment method." },
         { label: "In the kitchen queue", hint: "Waiting for a free stove. Orders are prepared in order." },
         { label: "Being prepared", hint: "The kitchen is cooking your dishes fresh." },
-        { label: "Ready for pickup", hint: "Collect from the counter and pay cash." },
+        { label: "Ready for pickup", hint: details?.payment_method === "sandbox" ? "Collect from the counter." : "Collect from the counter and pay cash." },
         { label: "Picked up", hint: "Enjoy your meal!" },
       ];
 
@@ -158,7 +199,7 @@ function OrderTracking() {
     : ({ placed: 0, confirmed: 0, waiting: 1, preparing: 2, cooked: 3, ready: 3, picked_up: 4 } as Record<string, number>)[status] ?? 0;
 
   const cookingMinutes = Math.max(1, Math.ceil((order?.estimated_preparation_seconds ?? 0) / 60));
-  const canCancel = EARLY_STATUSES.includes(status);
+  const canCancel = !isFinal;
 
   return (
     <main className="page-shell">
@@ -170,8 +211,9 @@ function OrderTracking() {
       />
 
       {error && (
-        <div className="mb-4">
+        <div className="mb-4 grid justify-items-start gap-2">
           <Alert>{error}</Alert>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setRetryKey((key) => key + 1)}>Try again</button>
         </div>
       )}
 
@@ -179,9 +221,9 @@ function OrderTracking() {
 
       {order && (
         <>
-          <section className="track-hero mb-5" data-tone={heroTone} aria-live="polite">
+          <section className="track-hero mb-5" data-tone={heroTone}>
             <p className="track-eyebrow">Order #{orderId.slice(0, 8)} · {isDelivery ? "Delivery" : "Pickup"}</p>
-            <h2 className="track-status">{statusLabel(status)}</h2>
+            <h2 className="track-status" aria-live="polite">{statusLabel(status)}</h2>
             <p className="track-updated">
               Updated {formatDateTime(order.last_updated)} · {timeAgo(order.last_updated)}
             </p>
@@ -206,6 +248,10 @@ function OrderTracking() {
               )}
               {details && (
                 <>
+                  {!isFinal && <div className="track-fact">
+                    <span>Since ordering</span>
+                    <strong><ElapsedTime since={details.created_at} clockOffset={clockOffset} /></strong>
+                  </div>}
                   <div className="track-fact">
                     <span>Total</span>
                     <strong>{money(details.total_cents)}</strong>
@@ -219,11 +265,25 @@ function OrderTracking() {
             </div>
           </section>
 
+          {status === "preparing" && order.estimated_ready_at && <div className="mb-5">
+            <EstimateTimer deadline={order.estimated_ready_at} clockOffset={clockOffset}
+              elapsedLabel="The cooking estimate has elapsed. We’ll update this page when the kitchen records the next step." />
+          </div>}
+
           {order.preparation_block_reason && !isFinal && (
             <div className="mb-5">
               <Notice tone="amber">{order.preparation_block_reason}</Notice>
             </div>
           )}
+
+          {details?.payment_method === "sandbox" && !isFinal && <section className="panel mb-5">
+            <h2 className="panel-title">Sandbox payment</h2>
+            {!!sandboxMessage && <p role="status">{sandboxMessage}</p>}
+            {details.payment_status !== "paid" && <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn btn-primary" disabled={paying} onClick={() => void simulatePayment("succeed")}>Simulate approval</button>
+              <button type="button" className="btn btn-secondary" disabled={paying} onClick={() => void simulatePayment("fail")}>Simulate failure</button>
+            </div>}
+          </section>}
 
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
             <section className="panel" aria-labelledby="progress-heading">
@@ -297,10 +357,16 @@ function OrderTracking() {
                     <p className="field-hint mt-3"><AppIcon name="dish" /> Delivering to {details.delivery_address}</p>
                   )}
                 </>
+              ) : summaryError ? (
+                <div className="grid justify-items-start gap-2">
+                  <Alert>{summaryError}</Alert>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setSummaryError(""); setRetryKey((key) => key + 1); }}>Reload summary</button>
+                </div>
               ) : (
                 <p className="field-hint">Items and totals for this order will appear here when available.</p>
               )}
               <div className="mt-4 grid gap-2">
+                <CopyButton value={orderId} label="Copy order reference" className="btn-ghost btn-block btn-sm" />
                 <Link className="btn btn-secondary btn-block" href="/">Order something else</Link>
                 <Link className="btn btn-ghost btn-block" href="/support">Get help with this order</Link>
               </div>

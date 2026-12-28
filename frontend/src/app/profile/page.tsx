@@ -7,6 +7,7 @@ import { api, messageOf, type User } from "@/lib/api";
 import { initials, roleLabel } from "@/lib/format";
 import { roleHome } from "@/lib/workspaces";
 import { signOut, useUser } from "@/lib/shop";
+import { useConfirm } from "@/components/confirm-dialog";
 import { Alert, AppIcon, EmptyState, LoadingBlock, PageHeader, StatusBadge, type IconName } from "@/components/ui";
 
 type QuickLink = { href: string; icon: IconName; title: string; desc: string };
@@ -16,11 +17,12 @@ const CUSTOMER_LINKS: QuickLink[] = [
   { href: "/notifications", icon: "bell", title: "Inbox", desc: "Updates about your orders and offers" },
   { href: "/support", icon: "chat", title: "Support", desc: "Ask a question or report an issue" },
   { href: "/reviews", icon: "star", title: "Reviews", desc: "See what other customers are saying" },
-  { href: "/", icon: "dish", title: "Browse the menu", desc: "Start a new order" },
+  { href: "/menu", icon: "dish", title: "Browse the menu", desc: "Start a new order" },
 ];
 
 export default function ProfilePage() {
   const user = useUser();
+  const confirm = useConfirm();
   const router = useRouter();
   const [profile, setProfile] = useState<User | null>(null);
   const [error, setError] = useState("");
@@ -37,7 +39,8 @@ export default function ProfilePage() {
     return () => { active = false; };
   }, [user?.id, reloadKey]);
 
-  function handleSignOut() {
+  async function handleSignOut() {
+    if (!await confirm({ title: "Sign out of Dhaba Express?", confirmLabel: "Sign out" })) return;
     signOut();
     router.push("/");
   }
@@ -93,7 +96,7 @@ export default function ProfilePage() {
         eyebrow="Your account"
         title="Profile"
         subtitle="Your account details and handy shortcuts."
-        back={shown.role === "customer" ? { href: "/", label: "Back to menu" } : { href: roleHome(shown.role), label: "Back to dashboard" }}
+        back={shown.role === "customer" ? { href: "/menu", label: "Back to menu" } : { href: roleHome(shown.role), label: "Back to dashboard" }}
         actions={<button type="button" className="btn btn-danger btn-sm" onClick={handleSignOut}>Sign out</button>}
       />
 

@@ -7,6 +7,7 @@ import { formatDateTime, orderStatusTone, paymentLabel, paymentTone, portionLabe
 import { money } from "@/lib/shop";
 import { canUseCashDesk, TASK_LABELS } from "@/lib/workspaces";
 import { useOperator } from "./operations-shell";
+import { ElapsedTime, ReminderTimer } from "./operational-timer";
 import { Alert, EmptyState, LoadingBlock, Notice, PageHeader, StatusBadge } from "./ui";
 
 const PAGE_SIZE = 50;
@@ -141,6 +142,10 @@ export function StaffTaskDetail({ id }: { id: string }) {
           {busy ? "Saving…" : task.status === "assigned" ? "Start task" : "Complete task"}
         </button>}
         {task.status === "completed" && <Notice>Task completed. The assignment is in your history.</Notice>}
+        {task.actionable && task.status === "in_progress" && <p className="row-meta">
+          Task elapsed <ElapsedTime since={task.updated_at} />
+        </p>}
+        {task.actionable && <ReminderTimer taskKey={`${user.id}:${task.id}`} />}
         <p className="field-hint">Administrators record the final pickup, dispatch, or delivery status.</p>
       </section>
     </div>}

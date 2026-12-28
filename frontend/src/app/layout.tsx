@@ -1,11 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { SiteFooter } from "@/components/site-footer";
+import { ScrollToTop } from "@/components/scroll-to-top";
 import { SiteHeader } from "@/components/site-header";
 import { StorefrontChrome } from "@/components/storefront-chrome";
 import { ConfirmProvider } from "@/components/confirm-dialog";
+import { ToastProvider } from "@/components/toast";
 import "./globals.css";
 import "./operations.css";
+import "./interactions.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://dhaba-express.vercel.app"),
@@ -32,11 +35,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full">
-        <Suspense fallback={<div className="site-header-placeholder" aria-hidden="true" />}>
-          <StorefrontChrome><SiteHeader /></StorefrontChrome>
-        </Suspense>
-        <div id="main-content" tabIndex={-1}><ConfirmProvider>{children}</ConfirmProvider></div>
-        <Suspense><StorefrontChrome><SiteFooter /></StorefrontChrome></Suspense>
+        <ToastProvider><ConfirmProvider>
+          <Suspense fallback={<div className="site-header-placeholder" aria-hidden="true" />}>
+            <StorefrontChrome><SiteHeader /></StorefrontChrome>
+          </Suspense>
+          <div id="main-content" tabIndex={-1}>{children}</div>
+          <ScrollToTop />
+          <Suspense><StorefrontChrome><SiteFooter /></StorefrontChrome></Suspense>
+        </ConfirmProvider></ToastProvider>
       </body>
     </html>
   );

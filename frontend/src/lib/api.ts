@@ -6,6 +6,8 @@ export const API_BASE_URL = (configuredApiUrl || (process.env.NODE_ENV === "deve
 export interface PublicFeatureConfiguration {
   delivery_enabled: boolean;
   weather_estimates_enabled: boolean;
+  sandbox_payments_enabled?: boolean;
+  image_uploads_enabled?: boolean;
 }
 
 export interface User {
@@ -15,6 +17,7 @@ export interface User {
   email: string;
   is_active: boolean;
   can_verify_cash: boolean;
+  can_manage_menu?: boolean;
 }
 
 export interface Customization {
@@ -30,6 +33,7 @@ export interface Food {
   category_id: string;
   name: string;
   description: string | null;
+  image_url?: string | null;
   price: number;
   cook_seconds: number;
   is_available: boolean;
@@ -71,6 +75,10 @@ export type SalesReport = {
   total_orders: number; total_revenue_cents: number;
   best_selling_items: Array<{ food_id: string; count: number }>;
   sales_trend: Array<{ date: string; orders: number; revenue_cents: number }>;
+  weekly_sales?: SalesReport["sales_trend"];
+  monthly_sales?: SalesReport["sales_trend"];
+  orders_by_status?: Record<string, number>;
+  staff_activity?: Array<{ username: string; action: string; count: number }>;
   inventory_status: Array<Ingredient & { is_low_stock: boolean }>;
   ingredient_consumption: Array<{ ingredient_id: string; quantity: number }>;
   payment_reports: Array<{ method: string; status: string; count: number; total_cents: number }>;
@@ -78,13 +86,14 @@ export type SalesReport = {
 
 export type Portion = "regular" | "large" | "family";
 export type Fulfillment = "pickup" | "delivery";
-export type PaymentMethod = "advance_deposit" | "cod" | "pickup";
+export type PaymentMethod = "advance_deposit" | "cod" | "pickup" | "sandbox";
 
 export interface OrderInput {
   items: Array<{ food_id: string; quantity: number; portion_size: Portion; customization_ids: string[] }>;
   pickup_delivery: Fulfillment;
   delivery_address?: string;
   payment_method: PaymentMethod;
+  special_instructions?: string;
   expected_total_cents?: number;
 }
 
@@ -110,6 +119,8 @@ export interface Order extends OrderTotals {
   id: string;
   status: string;
   payment_status: string | null;
+  payment_method?: PaymentMethod | null;
+  special_instructions?: string | null;
   pickup_delivery: Fulfillment;
   delivery_address: string | null;
   created_at: string;
@@ -122,6 +133,7 @@ export interface KitchenOrder {
   created_at: string;
   updated_at: string;
   preparation_block_reason: string | null;
+  special_instructions?: string | null;
   estimated_preparation_seconds: number;
   estimated_ready_at: string | null;
   order_items: Array<OrderItem & { food_name: string }>;
@@ -161,7 +173,18 @@ export interface TrackingStatus {
   last_updated: string;
   preparation_block_reason: string | null;
   estimated_preparation_seconds: number;
+  estimated_ready_at?: string | null;
+  checked_at?: string;
   estimated_delivery_minutes: number | null;
+}
+
+export interface OrderEvent {
+  status: string;
+  updated_at: string;
+  preparation_block_reason?: string | null;
+  estimated_preparation_seconds?: number;
+  estimated_ready_at?: string | null;
+  payment_status?: string | null;
 }
 
 export interface Ticket {
@@ -191,20 +214,40 @@ export function isTemporaryApiFailure(error: unknown) {
   return error instanceof TypeError || (error instanceof ApiRequestError && (error.status === 429 || error.status >= 500));
 }
 
+function sessionIdentity(credential: string | null) {
+  if (!credential) return null;
+  try {
+    const body = credential.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return (JSON.parse(atob(body)) as { sid?: string }).sid ?? credential;
+  } catch {
+    return credential;
+  }
+}
+
 class ApiClient {
   private refreshing: { refreshToken: string; pending: Promise<string | null> } | null = null;
 
   private async renewSession(tokenAtRequest: string, refreshToken: string) {
     const current = localStorage.getItem("access_token");
-    if (!current || localStorage.getItem("refresh_token") !== refreshToken) return null;
+    if (!current || sessionIdentity(localStorage.getItem("refresh_token")) !== sessionIdentity(refreshToken)) return null;
     if (current !== tokenAtRequest) return current;
     if (this.refreshing?.refreshToken === refreshToken) return this.refreshing.pending;
 
-    const pending = this.refreshToken(refreshToken).then(({ access_token }) => {
+    const rotate = async () => {
+      const latest = localStorage.getItem("refresh_token");
+      if (sessionIdentity(latest) !== sessionIdentity(refreshToken)) return null;
+      const access = localStorage.getItem("access_token");
+      if (access !== tokenAtRequest) return access;
+      const { access_token, refresh_token } = await this.refreshToken(refreshToken);
       if (localStorage.getItem("refresh_token") !== refreshToken) return null;
+      if (refresh_token) localStorage.setItem("refresh_token", refresh_token);
       localStorage.setItem("access_token", access_token);
       return access_token;
-    }).catch(() => null).finally(() => {
+    };
+    const rotation = async () => typeof navigator !== "undefined" && navigator.locks
+      ? navigator.locks.request("dhaba-session-refresh", rotate)
+      : rotate();
+    const pending = rotation().catch(() => null).finally(() => {
       if (this.refreshing?.pending === pending) this.refreshing = null;
     });
     this.refreshing = { refreshToken, pending };
@@ -214,21 +257,75 @@ class ApiClient {
   private async response(
     endpoint: string,
     options: RequestInit = {},
+    config: { timeoutMs?: number | null } = {},
   ): Promise<Response> {
     if (!API_BASE_URL) throw new ApiRequestError("The backend API URL is not configured for this deployment.", 503);
     const url = `${API_BASE_URL}${endpoint}`;
     const headers = new Headers(options.headers);
-    if (options.body) headers.set("Content-Type", "application/json");
+    if (typeof options.body === "string" && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
     const token = typeof window === "undefined" ? null : localStorage.getItem("access_token");
     const refreshToken = token ? localStorage.getItem("refresh_token") : null;
     if (token) headers.set("Authorization", `Bearer ${token}`);
-    let response = await fetch(url, { ...options, headers });
-    const authAction = ["/auth/login", "/auth/register", "/auth/refresh-token"].includes(endpoint);
+
+    const timeoutMs = config.timeoutMs === undefined ? 15000 : config.timeoutMs;
+    const callerSignal = options.signal ?? undefined;
+    const timed = typeof timeoutMs === "number" && timeoutMs > 0;
+    const controller = timed ? new AbortController() : null;
+    const timer = timed ? setTimeout(() => controller!.abort(new DOMException("The request took too long to complete.", "TimeoutError")), timeoutMs) : null;
+    const onAbort = () => controller?.abort(callerSignal?.reason);
+    if (callerSignal) {
+      if (callerSignal.aborted) controller?.abort(callerSignal.reason);
+      else controller?.signal.addEventListener("abort", () => undefined, { once: true });
+    }
+    // Combine caller signal + timeout signal.
+    let signal: AbortSignal | undefined = callerSignal;
+    if (controller) {
+      if (callerSignal) {
+        if (callerSignal.aborted) controller.abort(callerSignal.reason);
+        else callerSignal.addEventListener("abort", onAbort, { once: true });
+        signal = controller.signal;
+      } else {
+        signal = controller.signal;
+      }
+    }
+
+    let response: Response;
+    try {
+      response = await fetch(url, { ...options, headers, signal });
+    } catch (error) {
+      if (timed && controller?.signal.aborted && !callerSignal?.aborted) {
+        throw new ApiRequestError("The server is taking too long to respond. Please check your connection and try again.", 504);
+      }
+      throw error;
+    } finally {
+      if (timer) clearTimeout(timer);
+      if (callerSignal) callerSignal.removeEventListener("abort", onAbort);
+    }
+
+    const authAction = ["/auth/login", "/auth/register", "/auth/refresh-token", "/auth/logout"].includes(endpoint);
     if (response.status === 401 && token && refreshToken && !authAction) {
       const renewed = await this.renewSession(token, refreshToken);
-      if (renewed && localStorage.getItem("refresh_token") === refreshToken) {
+      if (renewed && sessionIdentity(localStorage.getItem("refresh_token")) === sessionIdentity(refreshToken)) {
         headers.set("Authorization", `Bearer ${renewed}`);
-        response = await fetch(url, { ...options, headers });
+        // Retry once; no timeout stacking beyond the remaining/normal request timeout is fine here.
+        const retryController = timed ? new AbortController() : null;
+        const retryTimer = timed ? setTimeout(() => retryController!.abort(new DOMException("The request took too long to complete.", "TimeoutError")), timeoutMs as number) : null;
+        const onRetryAbort = () => retryController?.abort(callerSignal?.reason);
+        if (callerSignal && retryController) {
+          if (callerSignal.aborted) retryController.abort(callerSignal.reason);
+          else callerSignal.addEventListener("abort", onRetryAbort, { once: true });
+        }
+        try {
+          response = await fetch(url, { ...options, headers, signal: retryController?.signal ?? callerSignal });
+        } catch (error) {
+          if (timed && retryController?.signal.aborted && !callerSignal?.aborted) {
+            throw new ApiRequestError("The server is taking too long to respond. Please check your connection and try again.", 504);
+          }
+          throw error;
+        } finally {
+          if (retryTimer) clearTimeout(retryTimer);
+          if (callerSignal) callerSignal.removeEventListener("abort", onRetryAbort);
+        }
       }
     }
 
@@ -256,16 +353,31 @@ class ApiClient {
   }
 
   async login(data: { username: string; password: string; role?: User["role"] }) {
-    return this.request<{ access_token: string; refresh_token: string; user: User }>("/auth/login", {
+    const cookie = process.env.NEXT_PUBLIC_REFRESH_COOKIE_ENABLED === "true";
+    const session = await this.request<{
+      access_token: string; refresh_token: string | null; session_id: string; user: User;
+    }>("/auth/login", {
       method: "POST",
       body: JSON.stringify(data),
+      ...(cookie ? { credentials: "include", headers: { "X-Dhaba-Refresh": "cookie" } } as const : {}),
     });
+    return { ...session, refresh_token: session.refresh_token ?? `cookie:${session.session_id}` };
   }
 
   async refreshToken(refreshToken: string) {
-    return this.request<{ access_token: string }>("/auth/refresh-token", {
+    return this.sessionAction<{ access_token: string; refresh_token?: string }>("/auth/refresh-token", refreshToken);
+  }
+
+  async logout(credential: string) {
+    return this.sessionAction<void>("/auth/logout", credential);
+  }
+
+  private async sessionAction<T>(endpoint: string, credential: string) {
+    const cookie = credential.startsWith("cookie:");
+    return this.request<T>(endpoint, {
       method: "POST",
-      body: JSON.stringify({ refresh_token: refreshToken }),
+      credentials: cookie ? "include" : "omit",
+      body: JSON.stringify(cookie ? {} : { refresh_token: credential }),
     });
   }
 
@@ -339,6 +451,34 @@ class ApiClient {
     return this.request<TrackingStatus>(`/orders/${orderId}/track`);
   }
 
+  async streamOrder(orderId: string, signal: AbortSignal, update: (event: OrderEvent) => void) {
+    const response = await this.response(`/orders/${orderId}/events`, {
+      signal, headers: { Accept: "text/event-stream" },
+    }, { timeoutMs: null });
+    if (!response.body || !response.headers.get("Content-Type")?.startsWith("text/event-stream")) {
+      throw new Error("Live order stream is unavailable.");
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    try {
+      while (!signal.aborted) {
+        const { done, value } = await reader.read();
+        if (done) return;
+        buffer += decoder.decode(value, { stream: true });
+        const messages = buffer.split("\n\n");
+        buffer = messages.pop() ?? "";
+        if (buffer.length > 32768) throw new Error("Live order event was too large.");
+        for (const message of messages) {
+          const data = message.split("\n").find((line) => line.startsWith("data: "));
+          if (data) update(JSON.parse(data.slice(6)) as OrderEvent);
+        }
+      }
+    } finally {
+      await reader.cancel().catch(() => undefined);
+    }
+  }
+
   async publicFeatures() {
     return this.request<PublicFeatureConfiguration>("/config/features");
   }
@@ -367,6 +507,12 @@ class ApiClient {
 
   async getPayment(orderId: string) {
     return this.request<{ id: string; status: string }>(`/payments/order/${orderId}`);
+  }
+
+  async sandboxPayment(orderId: string, outcome: "succeed" | "fail", requestKey: string) {
+    return this.request<{ status: "paid" | "failed" }>(`/payments/sandbox/${orderId}`, {
+      method: "POST", body: JSON.stringify({ outcome, request_key: requestKey }),
+    });
   }
 
   async pendingCash(offset = 0, orderId = "", view: "open" | "receipts" = "open") {
@@ -512,6 +658,12 @@ class ApiClient {
     return this.request<User>(`/admin/staff/${id}/cash-permission`, { method: "PUT", body: JSON.stringify({ can_verify_cash: allowed }) });
   }
 
+  async catalogPermission(id: string, allowed: boolean) {
+    return this.request<User>(`/admin/staff/${id}/catalog-permission`, {
+      method: "PUT", body: JSON.stringify({ can_manage_menu: allowed }),
+    });
+  }
+
   async adminTasks(offset = 0) { return this.request<OperationalTask[]>(`/admin/tasks?offset=${offset}`); }
   async assignTask(orderId: string, assigneeId: string) {
     return this.request<OperationalTask>("/admin/tasks", {
@@ -542,6 +694,12 @@ class ApiClient {
   }
 
   async deactivateFood(id: string) { return this.request<void>(`/admin/menu/foods/${id}`, { method: "DELETE" }); }
+
+  async uploadFoodImage(id: string, file: File) {
+    return this.request<Food>(`/admin/menu/foods/${id}/image`, {
+      method: "PUT", headers: { "Content-Type": file.type }, body: file,
+    });
+  }
 
   async updateFoodAvailability(id: string, price: number, isAvailable: boolean) {
     return this.request<Food>(`/admin/menu/foods/${id}`, {

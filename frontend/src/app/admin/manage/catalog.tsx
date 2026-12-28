@@ -9,11 +9,11 @@ import { StatusBadge } from "@/components/ui";
 import { boxClass, buttonClass, Feedback, Field, formValues, inputClass, usePanel } from "./panel";
 
 async function loadMenu() {
-  const [categories, foods] = await Promise.all([api.adminCategories(), api.adminFoods()]);
-  return { categories, foods };
+  const [categories, foods, features] = await Promise.all([api.adminCategories(), api.adminFoods(), api.publicFeatures()]);
+  return { categories, foods, imageUploads: Boolean(features.image_uploads_enabled) };
 }
 
-const foodsOnly = async () => ({ categories: [] as Category[], foods: await api.adminFoods() });
+const foodsOnly = async () => ({ categories: [] as Category[], foods: await api.adminFoods(), imageUploads: false });
 
 export function MenuPanel({ mode = "menu" }: { mode?: "menu" | "availability" | "customizations" }) {
   const confirm = useConfirm();
@@ -56,6 +56,13 @@ export function MenuPanel({ mode = "menu" }: { mode?: "menu" | "availability" | 
       name: String(values.get("name")).trim(), price_delta: Math.round(Number(values.get("price")) * 100),
       is_required: values.has("required"), is_active: values.has("active"),
     }, optionId)).then((ok) => { if (ok && !optionId) form.reset(); });
+  }
+
+  function saveImage(event: FormEvent<HTMLFormElement>, foodId: string) {
+    const form = event.currentTarget;
+    const file = formValues(event).get("image");
+    if (!(file instanceof File) || !file.size) return;
+    void run(() => api.uploadFoodImage(foodId, file), "Dish photo saved.").then((ok) => { if (ok) form.reset(); });
   }
 
   return (
@@ -129,6 +136,12 @@ export function MenuPanel({ mode = "menu" }: { mode?: "menu" | "availability" | 
                     >
                       <FoodFields food={food} categories={data.categories} operational={mode === "availability"} />
                       <button disabled={busy} className={buttonClass}>Save dish</button>
+                    </form>}
+
+                    {mode === "menu" && data.imageUploads && <form className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+                      onSubmit={(event) => saveImage(event, food.id)}>
+                      <Field label="Dish photo"><input name="image" type="file" required accept="image/jpeg,image/png,image/webp" /></Field>
+                      <button disabled={busy} className={buttonClass}>{food.image_url ? "Replace photo" : "Upload photo"}</button>
                     </form>}
 
                     {mode === "menu" && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-[var(--line)] pt-3">

@@ -1,13 +1,6 @@
 import Link from "next/link";
 import { cacheLife } from "next/cache";
-
-const footerLinks = [
-  { href: "/", label: "Menu" },
-  { href: "/reviews", label: "Reviews" },
-  { href: "/orders", label: "My orders" },
-  { href: "/support", label: "Support" },
-  { href: "/login", label: "Sign in" },
-];
+import { FooterLinks } from "@/components/footer-links";
 
 /** Cached with the longest lifetime so the copyright year can live in the static shell. */
 async function getCurrentYear() {
@@ -28,11 +21,7 @@ export async function SiteFooter() {
           </Link>
           <p>Fresh desi comfort food, cooked to order and packed with care. Order for pickup, or delivery where available.</p>
         </div>
-        <nav className="site-footer-links" aria-label="Footer navigation">
-          {footerLinks.map((link) => (
-            <Link key={link.href} href={link.href}>{link.label}</Link>
-          ))}
-        </nav>
+        <FooterLinks />
         <p className="site-footer-meta">
           © {year} Dhaba Express · Cash payments are verified at the counter or on delivery. Prices in PKR.
         </p>

@@ -42,19 +42,29 @@ export default function CheckoutPage() {
   const attempt = useRef<{ userId: string; request: string; key: string } | null>(null);
   const [error, setError] = useState("");
   const [deliveryEnabled, setDeliveryEnabled] = useState(false);
+  const [sandboxEnabled, setSandboxEnabled] = useState(false);
+  const [instructions, setInstructions] = useState("");
   const [featuresReady, setFeaturesReady] = useState(false);
+  const [featureRetry, setFeatureRetry] = useState(0);
+  const [featureError, setFeatureError] = useState("");
 
   useEffect(() => {
     let active = true;
     api.publicFeatures().then((features) => {
-      if (active) setDeliveryEnabled(features.delivery_enabled);
+      if (active) {
+        setDeliveryEnabled(features.delivery_enabled);
+        setSandboxEnabled(Boolean(features.sandbox_payments_enabled));
+      }
     }).catch(() => {
-      if (active) setDeliveryEnabled(false);
+      if (active) {
+        setDeliveryEnabled(false);
+        setFeatureError("Service availability could not be confirmed. Pickup remains available; retry to check delivery options.");
+      }
     }).finally(() => {
       if (active) setFeaturesReady(true);
     });
     return () => { active = false; };
-  }, []);
+  }, [featureRetry]);
 
   if (user === undefined || !cart) {
     return (
@@ -107,11 +117,15 @@ export default function CheckoutPage() {
     pickup_delivery: fulfillment,
     delivery_address: fulfillment === "delivery" ? address.trim() : undefined,
     payment_method: method,
+    special_instructions: instructions.trim() || undefined,
   };
   const request = JSON.stringify(input);
   const totals = quote?.request === request ? quote.totals : null;
   const bagSubtotal = cart.reduce((sum, item) => sum + lineTotal(item), 0);
-  const paymentOptions = fulfillment === "pickup" ? PICKUP_METHODS : DELIVERY_METHODS;
+  const cashOptions = fulfillment === "pickup" ? PICKUP_METHODS : DELIVERY_METHODS;
+  const paymentOptions = sandboxEnabled ? [...cashOptions, {
+    value: "sandbox", icon: "lock", title: "Sandbox payment", desc: "Test approval or failure on the tracking page. No money is collected.",
+  } as const] : cashOptions;
 
   function chooseFulfillment(next: Fulfillment) {
     setFulfillment(next);
@@ -186,8 +200,12 @@ export default function CheckoutPage() {
             {!featuresReady && (
               <p role="status" className="loading-row mt-3"><span className="spinner" aria-hidden="true" />Checking available fulfillment options…</p>
             )}
-            {featuresReady && !deliveryEnabled && (
-              <p className="field-hint mt-3">Delivery is unavailable for this launch — pickup is available.</p>
+            {featureError && <div className="mt-3 grid justify-items-start gap-2">
+              <Alert>{featureError}</Alert>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setFeatureError(""); setFeatureRetry((key) => key + 1); }}>Check options again</button>
+            </div>}
+            {featuresReady && !deliveryEnabled && !featureError && (
+              <p className="field-hint mt-3">Pickup is currently available.</p>
             )}
             {featuresReady && deliveryEnabled && fulfillment === "delivery" && (
               <div className="mt-4">
@@ -228,7 +246,13 @@ export default function CheckoutPage() {
                 </label>
               ))}
             </div>
-            <p className="field-hint mt-3">Dhaba Express accepts cash only right now. Staff confirm every cash payment at handover.</p>
+            <p className="field-hint mt-3">Staff confirm cash payments at handover.</p>
+          </section>
+          <section className="panel" aria-labelledby="instructions-heading">
+            <h2 id="instructions-heading" className="panel-title">Kitchen instructions</h2>
+            <label className="label" htmlFor="kitchen-instructions">Special instructions (optional)</label>
+            <textarea id="kitchen-instructions" className="mt-1" maxLength={500} rows={3} placeholder="e.g. Pack the chutney separately"
+              value={instructions} onChange={(event) => setInstructions(event.target.value)} />
           </section>
         </fieldset>
 

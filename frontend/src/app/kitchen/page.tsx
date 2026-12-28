@@ -4,19 +4,19 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { api, messageOf, type KitchenBoard, type KitchenOrder } from "@/lib/api";
 import { formatDateTime, orderStatusTone, portionLabel, statusLabel } from "@/lib/format";
 import { Alert, LoadingBlock, Notice, PageHeader, StatusBadge } from "@/components/ui";
+import { EstimateTimer } from "@/components/operational-timer";
 
 const REFRESH_MS = 5000;
 
 export default function KitchenDashboardPage() {
   const [board, setBoard] = useState<KitchenBoard | null>(null);
-  const [clock, setClock] = useState(0);
+  const [clockOffset, setClockOffset] = useState(0);
   const [connectionError, setConnectionError] = useState("");
   const [actionError, setActionError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState("");
   const request = useRef<AbortController | null>(null);
   const runningAction = useRef(false);
-  const clockOffset = useRef(0);
 
   const refresh = useCallback(async () => {
     if (request.current || runningAction.current) return;
@@ -27,8 +27,7 @@ export default function KitchenDashboardPage() {
     try {
       const data = await api.kitchenBoard(controller.signal);
       if (request.current !== controller) return;
-      clockOffset.current = Date.parse(data.checked_at) - Date.now();
-      setClock(Date.now() + clockOffset.current);
+      setClockOffset(Date.parse(data.checked_at) - Date.now());
       setBoard(data);
       setConnectionError("");
     } catch (err: unknown) {
@@ -47,7 +46,6 @@ export default function KitchenDashboardPage() {
   useEffect(() => {
     const initial = window.setTimeout(() => void refresh(), 0);
     const refreshTimer = window.setInterval(() => void refresh(), REFRESH_MS);
-    const clockTimer = window.setInterval(() => setClock(Date.now() + clockOffset.current), 1000);
     const reconnect = () => void refresh();
     const offline = () => setConnectionError("Connection lost. The board will sync when you reconnect.");
     window.addEventListener("online", reconnect);
@@ -56,7 +54,6 @@ export default function KitchenDashboardPage() {
     return () => {
       clearTimeout(initial);
       clearInterval(refreshTimer);
-      clearInterval(clockTimer);
       const activeRequest = request.current;
       request.current = null;
       activeRequest?.abort();
@@ -105,16 +102,16 @@ export default function KitchenDashboardPage() {
       </section>
       <div className="kitchen-lanes">
         <Lane title="Waiting queue" count={board.waiting.length} empty="New orders will appear here.">
-          {board.waiting.map((order, index) => <KitchenCard key={order.id} order={order} position={index + 1} now={clock}
+          {board.waiting.map((order, index) => <KitchenCard key={order.id} order={order} position={index + 1} clockOffset={clockOffset}
             busy={busyId === order.id} disabled={controlsLocked || board.status.slots_available === 0 || order.id !== firstEligible}
             onAdvance={() => void advance(order)} />)}
         </Lane>
         <Lane title="Cooking and packing" count={board.active.length} empty="No orders are cooking or being packed.">
-          {board.active.map((order) => <KitchenCard key={order.id} order={order} now={clock} busy={busyId === order.id}
+          {board.active.map((order) => <KitchenCard key={order.id} order={order} clockOffset={clockOffset} busy={busyId === order.id}
             disabled={controlsLocked} onAdvance={() => void advance(order)} />)}
         </Lane>
         <Lane title="Ready for handoff" count={board.ready.length} empty="No ready orders are awaiting handoff.">
-          {board.ready.map((order) => <KitchenCard key={order.id} order={order} now={clock} />)}
+          {board.ready.map((order) => <KitchenCard key={order.id} order={order} clockOffset={clockOffset} />)}
         </Lane>
       </div>
     </>}
@@ -128,11 +125,9 @@ function Lane({ title, count, empty, children }: { title: string; count: number;
   </section>;
 }
 
-function KitchenCard({ order, now, position, busy, disabled, onAdvance }: {
-  order: KitchenOrder; now: number; position?: number; busy?: boolean; disabled?: boolean; onAdvance?: () => void;
+function KitchenCard({ order, clockOffset, position, busy, disabled, onAdvance }: {
+  order: KitchenOrder; clockOffset: number; position?: number; busy?: boolean; disabled?: boolean; onAdvance?: () => void;
 }) {
-  const seconds = order.estimated_ready_at ? Math.ceil((Date.parse(order.estimated_ready_at) - now) / 1000) : null;
-  const remaining = seconds === null ? "" : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   const action = order.status === "waiting" ? "Start preparation" : order.status === "preparing" ? "Mark cooked" : "Mark ready";
 
   return <li className="kitchen-card" data-status={order.status}>
@@ -149,10 +144,10 @@ function KitchenCard({ order, now, position, busy, disabled, onAdvance }: {
         </span>
       </li>)}
     </ul>
+    {order.special_instructions && <Notice tone="amber">Kitchen instructions · {order.special_instructions}</Notice>}
     {order.preparation_block_reason && position && <Notice tone="amber">{order.preparation_block_reason}</Notice>}
-    {seconds !== null && (seconds > 0
-      ? <p className="kitchen-timer"><strong>{remaining}</strong> estimated remaining</p>
-      : <Notice tone="amber">Estimate elapsed. Check the food before marking it cooked.</Notice>)}
+    {order.estimated_ready_at && <EstimateTimer deadline={order.estimated_ready_at} clockOffset={clockOffset}
+      elapsedLabel="Estimate elapsed. Check the food before marking it cooked." />}
     {position && <p className="field-hint">Estimated cooking time {Math.ceil(order.estimated_preparation_seconds / 60)} min</p>}
     {onAdvance && <button type="button" className={`btn w-full ${order.status === "waiting" ? "btn-primary" : "btn-amber"}`}
       disabled={disabled} onClick={onAdvance}>{busy ? "Updating…" : action}</button>}

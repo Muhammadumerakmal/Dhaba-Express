@@ -189,7 +189,7 @@ function CashDeskForm({ initialOrder }: { initialOrder: string }) {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-start">
         <section aria-labelledby="pending-cash-heading">
-          <div className="chip-row mb-3" aria-label="Cash desk view">
+          <div className="chip-row mb-3" role="group" aria-label="Cash desk view">
             {(["open", "receipts"] as const).map((tab) => <button type="button" className="chip" key={tab} aria-pressed={view === tab}
               disabled={!!busyId} onClick={() => { if (view !== tab) { setPayments(null); setOffset(0); setView(tab); } }}>
               {tab === "open" ? "Awaiting cash" : "Recorded receipts"}

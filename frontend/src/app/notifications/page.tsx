@@ -16,17 +16,33 @@ export default function NotificationsPage() {
   const [busyId, setBusyId] = useState("");
   const [markAllBusy, setMarkAllBusy] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   useEffect(() => {
     if (!user?.id) return;
     let active = true;
     api.notifications(0, unreadOnly).then((result) => {
-      if (active) { setItems(result); setError(""); }
+      if (active) { setItems(result); setError(""); setHasMore(result.length >= 50); }
     }).catch((err: unknown) => {
       if (active) setError(messageOf(err, "Could not load notifications."));
     });
     return () => { active = false; };
   }, [user?.id, unreadOnly, reloadKey]);
+
+  async function loadMore() {
+    if (loadingMore || !(items?.length)) return;
+    setLoadingMore(true);
+    try {
+      const next = await api.notifications(items.length, unreadOnly);
+      setItems((previous) => (next.length ? [...(previous ?? []), ...next] : previous));
+      setHasMore(next.length >= 50);
+    } catch {
+      setError("Could not load more notifications. Try again.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   async function markRead(id: string) {
     setBusyId(id);
@@ -196,6 +212,13 @@ export default function NotificationsPage() {
             );
           })}
         </ul>
+      )}
+      {!!items?.length && hasMore && (
+        <div className="mt-4 text-center">
+          <button type="button" className="btn btn-secondary" disabled={loadingMore} onClick={() => void loadMore()}>
+            {loadingMore ? <><span className="spinner" aria-hidden="true" /> Loading more…</> : "Load more"}
+          </button>
+        </div>
       )}
     </main>
   );

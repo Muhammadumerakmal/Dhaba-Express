@@ -37,6 +37,7 @@ export function CalendarField({ label, name, value, onChange, min, max, required
 }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [active, setActive] = useState("");
   const selectedDay = active ? parseDay(active) : null;
 
@@ -98,11 +99,11 @@ export function CalendarField({ label, name, value, onChange, min, max, required
       <div className="calendar-input">
         <input type="date" id={id} name={name} value={value} min={min} max={max} required={required}
           disabled={disabled} onChange={(event) => onChange(event.target.value)} />
-        <button type="button" className="calendar-trigger" aria-label={`Choose ${label.toLowerCase()}`} aria-haspopup="dialog" disabled={disabled} onClick={openCalendar}>
+        <button type="button" className="calendar-trigger" ref={triggerRef} aria-label={`Choose ${label.toLowerCase()}`} aria-haspopup="dialog" disabled={disabled} onClick={openCalendar}>
           <AppIcon name="calendar" />
         </button>
       </div>
-      <dialog ref={dialog} className="app-dialog calendar-dialog" aria-labelledby={`${id}-title`}>
+      <dialog ref={dialog} className="app-dialog calendar-dialog" aria-labelledby={`${id}-title`} onClose={() => triggerRef.current?.focus()}>
         {selectedDay && <div className="dialog-content">
           <h2 id={`${id}-title`}>{label}</h2>
           <div className="calendar-month">
@@ -114,7 +115,7 @@ export function CalendarField({ label, name, value, onChange, min, max, required
               disabled={monthDay(selectedDay, 1).slice(0, 7) === active.slice(0, 7)}
               onClick={() => setActive(monthDay(selectedDay, 1))}><AppIcon name="arrow-left" /></button>
           </div>
-          <div className="calendar-grid" role="group" aria-label={monthFormat.format(selectedDay)}>
+          <div className="calendar-grid" role="grid" aria-label={monthFormat.format(selectedDay)}>
             {weekdays.map((weekday) => <span className="calendar-weekday" key={weekday}>{weekday}</span>)}
             {Array.from({ length: firstWeekday }, (_, index) => <span key={`gap-${index}`} aria-hidden="true" />)}
             {Array.from({ length: dayCount }, (_, index) => {

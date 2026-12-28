@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useConfirm } from "@/components/confirm-dialog";
+import { useDisclosure } from "@/components/disclosure";
 import { initials, roleLabel } from "@/lib/format";
 import { AppIcon, type IconName } from "@/components/ui";
 import { signOut, useCart, useUser } from "@/lib/shop";
@@ -15,7 +16,9 @@ export function SiteHeader() {
   const router = useRouter();
   const user = useUser();
   const cart = useCart();
-  const [open, setOpen] = useState(false);
+  const navigation = useDisclosure(pathname, "site-navigation-toggle", "primary-navigation");
+  const account = useDisclosure(pathname, "account-navigation-toggle", "account-navigation");
+  const confirm = useConfirm();
   const count = cart?.reduce((total, item) => total + item.quantity, 0) ?? 0;
 
   const items: NavItem[] = user?.role === "admin"
@@ -41,21 +44,22 @@ export function SiteHeader() {
           ]
       : user?.role === "customer"
         ? [
-            { href: "/", label: "Menu", icon: "dish" },
+            { href: "/menu", label: "Menu", icon: "dish" },
             { href: "/orders", label: "My orders", icon: "receipt" },
-            { href: "/support", label: "Support", icon: "chat" },
+            { href: "/contact", label: "Contact", icon: "chat" },
             { href: "/reviews", label: "Reviews", icon: "star" },
-            { href: "/notifications", label: "Inbox", icon: "bell" },
-            { href: "/profile", label: "Profile", icon: "profile" },
           ]
         : [
-            { href: "/", label: "Menu", icon: "dish" },
+            { href: "/menu", label: "Menu", icon: "dish" },
             { href: "/reviews", label: "Reviews", icon: "star" },
+            { href: "/contact", label: "Contact", icon: "chat" },
           ];
 
-  function handleSignOut() {
+  async function handleSignOut() {
+    if (!await confirm({ title: "Sign out of Dhaba Express?", confirmLabel: "Sign out" })) return;
     signOut();
-    setOpen(false);
+    navigation.close();
+    account.close();
     router.push("/");
   }
 
@@ -66,21 +70,23 @@ export function SiteHeader() {
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <header className="site-header">
         <div className="site-header-inner">
-          <Link className="site-brand" href="/" onClick={() => setOpen(false)} aria-label="Dhaba Express home">
+          <Link className="site-brand" href="/" onClick={navigation.close} aria-label="Dhaba Express home">
             <span className="site-brand-mark" aria-hidden="true">D</span>
             <span>Dhaba <em>Express</em></span>
           </Link>
           <button
             type="button"
             className="site-menu-toggle"
-            aria-label={open ? "Close navigation menu" : "Open navigation menu"}
-            aria-expanded={open}
+            id="site-navigation-toggle"
+            aria-label={navigation.open ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={navigation.open}
             aria-controls="primary-navigation"
-            onClick={() => setOpen((value) => !value)}
+            onClick={navigation.toggle}
           >
-            <span aria-hidden="true" className={`site-menu-icon${open ? " site-menu-icon-open" : ""}`} />
+            <span aria-hidden="true" className={`site-menu-icon${navigation.open ? " site-menu-icon-open" : ""}`} />
           </button>
-          <nav id="primary-navigation" aria-label="Primary navigation" className={`site-nav${open ? " site-nav-open" : ""}`}>
+          <nav id="primary-navigation" aria-label="Primary navigation"
+            className={`site-nav${navigation.open ? " site-nav-open" : ""}`}>
             {items.map((item) => {
               const current = item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
@@ -88,7 +94,7 @@ export function SiteHeader() {
                   key={item.href}
                   href={item.href}
                   aria-current={current ? "page" : undefined}
-                  onClick={() => setOpen(false)}
+                  onClick={navigation.close}
                 >
                   <AppIcon name={item.icon} />
                   {item.label}
@@ -98,17 +104,8 @@ export function SiteHeader() {
             <div className="site-nav-auth">
               {!user && (
                 <>
-                  <Link className="site-signin-link" href="/login" onClick={() => setOpen(false)}>Sign in</Link>
-                  <Link className="site-signup-link" href="/register" onClick={() => setOpen(false)}>Create account</Link>
-                </>
-              )}
-              {user && (
-                <>
-                  <span className="site-nav-user">
-                    <span className="site-avatar" aria-hidden="true">{initials(user.username)}</span>
-                    <span>{user.username} · {roleLabel(user.role)}</span>
-                  </span>
-                  <button className="site-signout" type="button" onClick={handleSignOut}>Sign out</button>
+                  <Link className="site-signin-link" href="/login" onClick={navigation.close}>Sign in</Link>
+                  <Link className="site-signup-link" href="/register" onClick={navigation.close}>Create account</Link>
                 </>
               )}
             </div>
@@ -123,16 +120,27 @@ export function SiteHeader() {
               </Link>
             )}
             {user && (
-              <>
-                <Link className="site-user" href={user.role === "customer" ? "/profile" : roleHome(user.role)} aria-label={`${user.username}, ${roleLabel(user.role)}`}>
+              <div className="account-menu">
+                <button type="button" className="site-user account-toggle" id="account-navigation-toggle"
+                  aria-label={`Account for ${user.username}`} aria-expanded={account.open}
+                  aria-controls="account-navigation" onClick={account.toggle}>
                   <span className="site-avatar" aria-hidden="true">{initials(user.username)}</span>
                   <span className="site-user-meta">
                     <span className="site-user-name">{user.username}</span>
                     <span className="site-user-role">{roleLabel(user.role)}</span>
                   </span>
-                </Link>
-                <button className="site-signout-desktop" type="button" onClick={handleSignOut}>Sign out</button>
-              </>
+                </button>
+                <div className="account-panel" id="account-navigation" hidden={!account.open}>
+                  <Link href={user.role === "customer" ? "/profile" : roleHome(user.role)} onClick={account.close}>
+                    <AppIcon name="profile" /> {user.role === "customer" ? "My profile" : "My workspace"}
+                  </Link>
+                  {user.role === "customer" && <>
+                    <Link href="/notifications" onClick={account.close}><AppIcon name="bell" /> Inbox</Link>
+                    <Link href="/support" onClick={account.close}><AppIcon name="chat" /> Support tickets</Link>
+                  </>}
+                  <button type="button" onClick={handleSignOut}>Sign out</button>
+                </div>
+              </div>
             )}
           </div>
         </div>

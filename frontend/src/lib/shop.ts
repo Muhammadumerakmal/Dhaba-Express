@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import type { Food, Portion, User } from "./api";
+import { api, type Food, type Portion, type User } from "./api";
 
 export interface CartItem {
   food: Food;
@@ -53,9 +53,31 @@ export function saveCart(items: CartItem[]) {
   window.dispatchEvent(new Event(storageEvent));
 }
 
+export function cartLineKey({ food, portion_size, customization_ids }: CartItem) {
+  return JSON.stringify([food.id, portion_size, [...customization_ids].sort()]);
+}
+
+export function addCartItem(item: CartItem) {
+  let items: CartItem[];
+  try {
+    items = JSON.parse(readCart()) as CartItem[];
+  } catch {
+    items = [];
+  }
+  const key = cartLineKey(item);
+  const match = items.findIndex((line) => cartLineKey(line) === key);
+  const quantity = item.quantity + (items[match]?.quantity ?? 0);
+  if (quantity > 20 || (match < 0 && items.length >= 50)) return false;
+  saveCart(match === -1 ? [...items, item] : items.map((line, index) =>
+    index === match ? { ...item, quantity } : line));
+  return true;
+}
+
 export function signOut() {
+  const credential = localStorage.getItem("refresh_token");
   for (const key of ["user", "access_token", "refresh_token"]) localStorage.removeItem(key);
   window.dispatchEvent(new Event(storageEvent));
+  if (credential) void api.logout(credential).catch(() => undefined);
 }
 
 export function saveSession(session: { access_token: string; refresh_token: string; user: User }) {

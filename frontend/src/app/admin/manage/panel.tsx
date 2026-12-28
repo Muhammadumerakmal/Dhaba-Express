@@ -33,7 +33,7 @@ export function usePanel<T>(load: () => Promise<T>) {
 
   useEffect(() => {
     let active = true;
-    load().then((result) => { if (active) setData(result); })
+    load().then((result) => { if (active) { setData(result); setError(""); } })
       .catch((err: unknown) => { if (active) setError(messageOf(err, "Could not load this section.")); });
     return () => { active = false; };
   }, [load, reload]);
@@ -63,7 +63,9 @@ export function usePanel<T>(load: () => Promise<T>) {
   }
 
   function retry() {
+    setData(null);
     setError("");
+    setFeedback("");
     setReload((value) => value + 1);
   }
 

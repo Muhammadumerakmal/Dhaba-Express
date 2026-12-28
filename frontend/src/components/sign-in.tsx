@@ -91,17 +91,17 @@ function LoginForm({ role }: { role?: WorkspaceRole }) {
             spellCheck={false}
             required
             maxLength={50}
-            readOnly={loading}
+            disabled={loading}
             aria-invalid={invalid || undefined}
             aria-describedby={invalid ? errorId : undefined}
           />
         </div>
-        <PasswordField id={`${formId}-password`} autoComplete="current-password" readOnly={loading} invalid={invalid} errorId={invalid ? errorId : undefined} />
+        <PasswordField id={`${formId}-password`} autoComplete="current-password" disabled={loading} invalid={invalid} errorId={invalid ? errorId : undefined} />
         {error && <div className="auth-error" role="alert" id={errorId}>
           <AppIcon name="warning" />
           <div><strong>{error.title}</strong><p>{error.help}</p></div>
         </div>}
-        <button type="submit" className="btn btn-primary btn-lg btn-block auth-submit" aria-disabled={loading}>
+        <button type="submit" className="btn btn-primary btn-lg btn-block auth-submit" disabled={loading} aria-busy={loading}>
           {loading ? <><span className="spinner" aria-hidden="true" /> Signing in…</> : "Sign in"}
         </button>
       </form>

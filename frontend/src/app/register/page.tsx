@@ -17,6 +17,7 @@ function RegisterForm() {
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const [error, setError] = useState("");
+  const [usernameError, setUsernameError] = useState("");
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -28,7 +29,8 @@ function RegisterForm() {
     const email = String(form.get("email") ?? "").trim();
     const password = String(form.get("password") ?? "");
     if (username.length < 3) {
-      setError("Username must be at least 3 characters.");
+      setUsernameError("Use at least 3 characters after removing spaces at the beginning and end.");
+      formElement.querySelector<HTMLInputElement>("#register-username")?.focus();
       return;
     }
     if (password.length < 8) {
@@ -69,9 +71,13 @@ function RegisterForm() {
             required
             minLength={3}
             maxLength={50}
-            readOnly={loading}
-            aria-describedby="register-username-hint"
+            disabled={loading}
+            placeholder="e.g. aisha27"
+            aria-invalid={!!usernameError || undefined}
+            aria-describedby={usernameError ? "register-username-error" : "register-username-hint"}
+            onChange={() => setUsernameError("")}
           />
+          {usernameError && <p id="register-username-error" className="field-error" role="alert">{usernameError}</p>}
           <p className="auth-hint" id="register-username-hint">3–50 characters. You’ll use this to sign in.</p>
         </div>
         <div className="auth-field">
@@ -83,12 +89,13 @@ function RegisterForm() {
             autoComplete="email"
             required
             maxLength={100}
-            readOnly={loading}
+            placeholder="you@example.com"
+            disabled={loading}
           />
         </div>
-        <PasswordField id="register-password" autoComplete="new-password" minLength={8} hint="Use at least 8 characters." readOnly={loading} />
+        <PasswordField id="register-password" autoComplete="new-password" minLength={8} hint="Use at least 8 characters." disabled={loading} />
         {error && <Alert>{error}</Alert>}
-        <button type="submit" className="btn btn-primary btn-lg btn-block auth-submit" aria-disabled={loading}>
+        <button type="submit" className="btn btn-primary btn-lg btn-block auth-submit" disabled={loading} aria-busy={loading}>
           {loading ? <><span className="spinner" aria-hidden="true" /> Creating account…</> : "Create account"}
         </button>
       </form>

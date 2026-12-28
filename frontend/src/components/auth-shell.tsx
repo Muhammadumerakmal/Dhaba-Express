@@ -17,7 +17,7 @@ export function AuthShell({ id, title, subtitle, children }: {
           <span className="site-brand-mark" aria-hidden="true">D</span>
           <span>Dhaba <em>Express</em></span>
         </Link>
-        <Link className="auth-back" href="/#menu"><AppIcon name="arrow-left" /> Back to menu</Link>
+        <Link className="auth-back" href="/menu"><AppIcon name="arrow-left" /> Back to menu</Link>
       </header>
       <main className="auth-shell" id={id} tabIndex={-1} aria-labelledby={`${id}-title`}>
         <div className="auth-photo" aria-hidden="true">
