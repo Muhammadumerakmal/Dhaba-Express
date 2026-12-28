@@ -1,6 +1,6 @@
 # Dhaba Express — V1 Specification
 
-**Status:** Draft — Ready for final review  
+**Status:** V1 completion requirements
 **Project Type:** Full-stack restaurant ordering web application  
 **Development Method:** Spec-Driven Development (SDD)
 
@@ -67,6 +67,10 @@ Tavily is not the weather provider. Weather integration will use a dedicated wea
 Only the admin can create and deactivate staff accounts.
 
 ## 4. Customer Ordering
+
+- Use the same brand and interaction rules across the storefront, ordering, account and operations screens. Provide labelled, keyboard-operable forms, filters and dialogs with visible focus and status feedback.
+- Customers can open a dish directly from the menu and edit its quantity, portion and available extras in the bag before checkout. Checkout remains the authority for prices, availability and totals.
+- Show available preparation estimates and elapsed time using recorded timestamps. Kitchen and staff reminders may be local to the operator's browser. Order and task progress require authorized staff actions.
 
 - Customer registration and login are required.
 - Customers can add multiple dishes to their cart.
@@ -297,11 +301,16 @@ V1 is not complete until:
 - Security and integration tests pass.
 - Customer and admin workflows are manually tested.
 
-## 21. Development Scope
+## 21. V1 completion and bonus requirements
 
-V1 includes all requirements above.
+V1 includes the requirements above and the December 28 completion brief. The referenced PDF is absent from this checkout. The brief supplies the traceable bonus requirements.
 
-New feature requests outside this specification should be recorded for V2 rather than interrupting V1 development.
+- Persist rotating JWT refresh sessions and revoke them on logout or reuse. Lock a known account after five consecutive failed logins for a configurable 60 seconds by default. Where cookies are configured, use HttpOnly, Secure, SameSite and exact Origin checks.
+- Expose authenticated SSE snapshots and heartbeats alongside WebSockets. Both read committed order state, recheck authorization and recover the latest snapshot after reconnect.
+- Preserve cash and staff-controlled fulfillment. Keep payment states separate and provide opt-in sandbox payment attempts, failure, retry and audit history. A live gateway requires actual integration and credentials.
+- Support bounded and validated Cloudinary image uploads for authorized catalog managers. Keep delivery and weather opt-in with provider timeouts and pickup fallback.
+- Expose read-only MCP tools for menu, availability, owned order status and authorized sales data. Enforce authentication and authorization at the tool boundary.
+- Provide production containers, PostgreSQL development orchestration, durable scheduled backups and audited recovery into a dedicated empty database. Validate Vercel frontend/API services, Neon migrations and actual hosted smoke tests before announcing release.
 
 ## 22. Development Workflow
 
@@ -310,7 +319,7 @@ Follow this sequence:
 **Spec → Review → Design → Review → Tasks → Build → Validate**
 
 Rules:
-- No coding before specification approval.
+- Review the specification against the completion brief and approved operational decisions before coding.
 - One task at a time.
 - Review existing documentation before implementation.
 - Update documentation when requirements change.

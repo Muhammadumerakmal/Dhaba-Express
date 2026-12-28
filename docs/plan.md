@@ -1,6 +1,20 @@
-# Dhaba Express — tasks.md
+# Dhaba Express V1 implementation plan
+
+## Completion brief design review
+
+The clean `main` checkout started at `3c73fc4`. Customer ordering, role dashboards, inventory transactions, cash reconciliation, staff fulfillment, reports, isolated recovery and WebSockets already exist. `release-acceptance.md` records the evidence available for the prior release.
+
+1. Persist auth sessions and lockouts, preserving JWT bearer authorization and safe browser renewal. Serialize concurrent updates in PostgreSQL.
+2. Add SSE with persisted snapshots, reconnect and cleanup. Share provider HTTP resources through FastAPI lifespan.
+3. Add opt-in sandbox payments, validated Cloudinary uploads and read-only MCP tools. Use existing checkout, catalog, order ownership and sales services.
+4. Provide locked production containers and local PostgreSQL orchestration. Validate isolated PostgreSQL migrations and recovery. Verify Vercel frontend and API service routing and inspect hosted health only with the appropriate access.
+5. Validate each feature with targeted tests, then run full backend, frontend, build, browser and release checks. Record current evidence and blockers in `tasks.md` and the release report.
+
+This design was reviewed against the completion brief and `kitchen-workflow-decision.md`. Keep cash verification, physical status updates and the two-stove FIFO policy governed by that decision.
 
 ## Development Rule
+
+The UI review covers the Next.js route tree, shared customer and operations components and FastAPI route and response contracts. The storefront will use the existing karahi photography, a forest-and-cream palette, terracotta accents and serif display headings. Keep catalog photography tied to stored dish images, group browsing controls on the menu, and reuse native dialogs and selects for keyboard and mobile behavior. Cart edits use the existing bag and API portion and option fields. Shared time displays derive from server timestamps and local reminders remain browser-scoped. Preserve authorization, checkout quotes and the approved kitchen workflow.
 
 Follow the workflow:
 

@@ -1,5 +1,30 @@
 # Dhaba Express V1 — Tasks.md
 
+## Completion brief checklist
+
+### UI build sequence
+
+1. Refine the storefront hierarchy, menu browsing, dish views and contact route.
+2. Reuse dish configuration in the bag. Add quantity, account, confirmation and notification controls.
+3. Apply shared elapsed and countdown displays to tracking, kitchen and staff. Verify alerts and staff actions independently.
+4. Run the frontend and backend suites and browser acceptance at phone, tablet and desktop sizes. Record isolated database and hosted checks with their actual outcomes.
+
+The milestone tables below retain historical evidence. Track current candidate validation separately.
+
+- [ ] Storefront, menu and dish details, customization, cart, registration, profile, orders, cancellation, support, reviews and responsive accessibility.
+- [ ] Argon2, JWT rotation/revocation, secure cookie and CSRF strategy, backend role/ownership validation, rate limiting, account lockout, error responses and audit logs.
+- [ ] Catalog categories, dishes, archive, prices, availability, options and validated Cloudinary uploads.
+- [ ] Order lifecycle, server totals, historical pricing, inventory transactions and idempotency.
+- [ ] Cash receipts, reconciliation and configurable sandbox payment failure and retry.
+- [ ] Delivery validation, zones, fees, weather estimates and shared HTTP client.
+- [ ] Kitchen FIFO, two-stove concurrency, reminders, restart recovery and staff-confirmed fulfillment.
+- [ ] SSE and WebSocket authentication, heartbeats, reconnect and cross-worker state.
+- [ ] Admin and staff sections, sales analytics and exports, cash and staff activity, settings and audit history.
+- [ ] PostgreSQL migration and rollback, scheduled backups, retention and isolated audited recovery.
+- [ ] Authenticated read-only MCP tools.
+- [ ] Production Dockerfiles and local Compose, separate Vercel services, Neon migrations and deployed smoke checks.
+- [ ] Backend and frontend regression, build, browser journeys, PostgreSQL concurrency, backup restore and dependency review.
+
 ## Release execution on 27 December 2026
 
 | Experience | Verified locally | Open release gate |
