@@ -126,14 +126,6 @@ In a frontend PowerShell terminal, point `NEXT_PUBLIC_API_URL` at `http://127.0.
 Record usernames or anonymous IDs used, browser and viewport, database revision, timestamps and outcomes. Rotate any demo credentials. A route HTTP 200, a successful production build or a passing ASGI test cannot complete this browser checklist.
 
 
-## Reduced-scope Vercel launch configuration
+## Hosted release
 
-Use [deployment configuration](deployment.md) for the launch checklist. Set `DELIVERY_ENABLED=false` and `WEATHER_ESTIMATES_ENABLED=false`; pickup remains operational and no delivery fee is computed. Vercel Services config routes the `api` hostname to FastAPI and other hosts to Next.js in one project. Set public `NEXT_PUBLIC_API_URL` to the API Service HTTPS hostname before build. The Vercel API Function must support WSS; set `CORS_ORIGINS` to exact production frontend origins. Rotate the exposed Neon credential before production use.
-
-The Vercel Services configuration uses `api.dhaba.example.com` as an example API host; replace it with the actual project domain before deployment. The backend service uses Python 3.12 and `main:app`. Use `vercel dev --local` to check the two services after the Vercel CLI is installed and linked. The reduced scope does not waive PostgreSQL concurrency, backup/restore, TCP WebSocket or interactive acceptance gates. Do not route real customer traffic until the [release acceptance report](release-acceptance.md) records those results.
-
-### Vercel backup design correction — 2026-12-27
-
-Do not implement scheduled backup as a long-running synchronous Function. Use a scheduled durable Queue job and a Vercel Daemon worker with explicitly pinned PostgreSQL utilities, private Vercel Blob storage and durable operation state. Admin actions enqueue jobs after server-side authorization. Make retries idempotent; persist status and audit records; only acknowledge after verification. Restore only to a separately identified empty `_restore_test` database. Delete old artifacts only after a newer archive has been read back and verified. Blob encryption at rest is not proof of client-side encrypted archives; the encryption requirement and key flow need explicit implementation evidence. The duration of the retention period also needs an approved value. Current local-filesystem backup handlers remain unsuitable for Vercel and no scheduled backup, Blob storage, queue, daemon, restore or retention operation has been executed there.
-
-Platform references: [Vercel Queues](https://vercel.com/docs/queues), [Vercel Daemons](https://vercel.com/docs/daemons), [Vercel Schedules](https://vercel.com/docs/schedules), [Private Blob](https://vercel.com/docs/vercel-blob/private-storage), [Blob security](https://vercel.com/docs/vercel-blob/security).
+Rotate the exposed Neon credential before production use. Follow the deployment plan for the separate Vercel projects, feature flags and hosted backup requirements. Record the PostgreSQL concurrency, backup and recovery, TCP WebSocket, and browser checks before promotion. [Deployment plan](deployment.md) · [Release acceptance](release-acceptance.md)

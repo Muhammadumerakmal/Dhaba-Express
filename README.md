@@ -12,7 +12,7 @@ cp .env.example .env
 uv sync --locked
 ```
 
-Set `DATABASE_URL` to the pooled URL from the Neon Console. In the release environment, set `DATABASE_MIGRATION_URL` to the direct URL for the same database. Keep the TLS query parameters included by Neon. The backend accepts both `postgresql://` and `postgresql+psycopg://`. Set `SECRET_KEY` to a deployment-specific secret from `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Set `CORS_ORIGINS` to the comma-separated frontend origins. Configure `GOOGLE_MAPS_API_KEY` and `RESTAURANT_ADDRESS` to enable delivery quotes. [Neon setup](docs/release-runbook.md#neon-postgresql-setup)
+Set `DATABASE_URL` to the pooled URL from the Neon Console. In the release environment, set `DATABASE_MIGRATION_URL` to the direct URL for the same database. Keep the TLS query parameters included by Neon. The backend accepts both `postgresql://` and `postgresql+psycopg://`. Set `SECRET_KEY` to a deployment-specific secret from `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Set `CORS_ORIGINS` to the comma-separated frontend origins. [Neon setup](docs/release-runbook.md#neon-postgresql-setup)
 
 ```bash
 uv run alembic upgrade head
@@ -50,6 +50,6 @@ The browser suite runs with `npm run test:e2e` from `frontend/`. Point `DHABA_E2
 
 The existing production frontend and FastAPI deployments use separate Vercel projects rooted at `frontend/` and `backend/`, with Neon PostgreSQL behind the API. Set `NEXT_PUBLIC_API_URL` to the HTTPS API alias. Apply Alembic migrations using a direct Neon connection before promoting either service. Check `/health`, the frontend origin allowlist and the secure tracking transports on the staged API before promotion. [Deployment instructions](docs/deployment.md)
 
-Delivery, weather, Cloudinary uploads and sandbox payments are configurable. Sandbox payments are for isolated exercises and are disabled on Vercel production. Signed uploads need all three `CLOUDINARY_*` settings. Set both refresh-cookie flags only when the browser storefront and API use same-site HTTPS domains with the exact storefront origin allowed. Explicit bearer auth is supported for separate sites and MCP clients.
+Delivery, weather, Cloudinary uploads and sandbox payments are configurable. Sandbox payments are for isolated exercises and are disabled on Vercel production. Signed uploads need all three `CLOUDINARY_*` settings. Set both refresh-cookie flags only when the browser storefront and API use same-site HTTPS domains with the exact storefront origin allowed. Explicit bearer auth is supported for separate sites and MCP clients. [Delivery activation](docs/deployment.md#enable-delivery)
 
 The [task checklist](docs/tasks.md) records verified work, remaining V1 requirements and environment blockers.

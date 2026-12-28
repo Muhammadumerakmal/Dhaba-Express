@@ -1,12 +1,12 @@
 # Python
 __pycache__/
 *.py[cod]
-*.pyo
 *.pdb
+.pytest_cache/
+.ruff_cache/
 .env
 .env.*
 !.env.example
-!**/.env.example
 .venv/
 venv/
 
@@ -14,9 +14,9 @@ venv/
 *.db
 *.sqlite
 *.sqlite3
+*.dump
 
-# Lockfiles / build artifacts
-uv.lock
+# Build artifacts
 poetry.lock
 Pipfile.lock
 tsconfig.tsbuildinfo
@@ -38,22 +38,9 @@ backend_test_out.txt
 frontend_build*.txt
 frontend_lint.txt
 Dhaba-Express-operations-passwords.txt
+/image.png
 
 # OS
 .DS_Store
 Thumbs.db
 .vercel/
-
-# Local secrets/artifacts (never commit)
-Dhaba-Express-operations-passwords.txt
-image.png
-backend_test_out.txt
-frontend_build*.txt
-frontend_lint.txt
-_lint_out.txt
-_tsc_out.txt
-_tsc2_out.txt
-_test_out.txt
-_build_out.txt
-_build2_out.txt
-frontend/.appdata/

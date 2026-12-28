@@ -2,7 +2,7 @@
 
 ## Current production topology and release sequence
 
-Vercel project inspection confirmed the storefront at `dhaba-express.vercel.app` and the FastAPI service at `dhaba-express-jc45-seven.vercel.app`. The backend project root is `backend/`. Keep these separate production projects and configure the storefront's API base URL at build time. The per-project `vercel.json` files pause automatic promotion from `main` while this release needs a direct Neon migration. Source pushes can continue while the previous release serves traffic. [Vercel Git configuration](https://vercel.com/docs/project-configuration/git-configuration)
+The storefront at `dhaba-express.vercel.app` and FastAPI service at `dhaba-express-jc45-seven.vercel.app` use separate Vercel projects. The frontend builds against the public API URL. The frontend's Git configuration enables deployments from `main`. The backend's Git configuration pauses them while the direct Neon migration is pending. [Vercel Git configuration](https://vercel.com/docs/project-configuration/git-configuration)
 
 1. Run `uv run alembic upgrade head` in a trusted release runner with an injected direct Neon migration credential. Confirm Alembic head `dfb6c41ba780`. The candidate readiness check expects the migrated schema. Existing releases can operate while the additive migrations are applied.
 2. Build staged production deployments for the existing projects with `vercel deploy --prod --skip-domain`. Test the unique deployment URLs and inspect the logs. Exercise authenticated workflows and recovery on an isolated preview Neon database. Check production `/health` and read-only public endpoints before moving domain assignments.
@@ -39,11 +39,11 @@ Sources: [Vercel Python runtime](https://vercel.com/docs/functions/runtimes/pyth
 `vercel.json` declares:
 
 - `frontend` service rooted at `frontend/`; Vercel detects Next.js and its package lock.
-- `api` service rooted at `backend/`, detected as FastAPI. Its application module is declared using Vercel's documented `[tool.vercel] entrypoint = "src.dhaba.backend.main:app"` in `backend/pyproject.toml`; the service-level `entrypoint` key is not used for FastAPI discovery.
+- `api` service rooted at `backend/`, detected as FastAPI. Both the service configuration and the `[tool.vercel]` setting in `backend/pyproject.toml` point to `main:app`.
 - API-host rewrite before catch-all frontend routing.
 - 300-second Python Function duration. WebSocket clients reconnect after the limit.
 
-The frontend build stays `npm ci` then `npm run build`; leave output detection to Vercel. The backend dependencies remain in `backend/pyproject.toml` and `backend/uv.lock`. Vercel's Python builder reads the project dependency metadata; the checked-in lock must remain consistent. The FastAPI entrypoint setting points to the existing app in `src/dhaba/backend/main.py` relative to the backend service root.
+The frontend build uses `npm ci` and `npm run build`. Keep the backend's `pyproject.toml` and `uv.lock` in sync. The `backend/main.py` entrypoint loads the application from `backend/src/`.
 
 Run local compatibility checks from the repository root after installing/linking a Vercel CLI environment:
 
@@ -51,7 +51,7 @@ Run local compatibility checks from the repository root after installing/linking
 vercel dev --local
 ```
 
-Exercise the API hostname route, frontend hostname, `/health`, registration/login, order API, and `/ws/orders/{id}`. The Vercel CLI is not installed in the current environment, so this Services runtime check remains pending. Local Next lint, TypeScript and production build are separate checks and do not establish Vercel Python runtime compatibility.
+Exercise both hostnames, `/health`, registration, sign-in, checkout and `/ws/orders/{id}`.
 
 ## Environment variables
 
@@ -66,7 +66,7 @@ Set values in Vercel Project Settings. Never commit credentials or expose backen
 | `JWT_ISSUER` | API runtime | Explicit deployment issuer, kept stable for the environment. |
 | `JWT_AUDIENCE` | API runtime | Explicit deployment audience, kept stable for the environment. |
 | `CORS_ORIGINS` | API runtime | Exact frontend origin(s), comma-separated, no wildcard. Include approved preview origin only when preview uses its own isolated database and API. |
-| `DELIVERY_ENABLED` | API runtime | `false` for reduced launch. |
+| `DELIVERY_ENABLED` | API runtime | `false` for pickup-only operation. See [enable delivery](#enable-delivery). |
 | `WEATHER_ESTIMATES_ENABLED` | API runtime | `false` for reduced launch. |
 | `STOVES` | API runtime | `2`. |
 | `WS_ALLOW_QUERY_TOKEN` | API runtime | `false`; browser uses the existing WebSocket subprotocol token. |
@@ -78,7 +78,9 @@ Set values in Vercel Project Settings. Never commit credentials or expose backen
 | `DHABA_BACKUP_ENCRYPTION_KEY` | Daemon backup worker, future | If application-level archive encryption is selected, provide a separately managed key through Vercel Secrets. Blob's at-rest encryption does not prove client-side encrypted archives. Not implemented. |
 | `DHABA_BACKUP_RESTORE_DATABASE_URL` | Restore worker, future | Direct TLS Neon URL to a dedicated empty database whose name ends in `_restore_test`. Never point this at production. Not configured. |
 
-`WEATHER_URL`, `WEATHER_API_KEY`, `GOOGLE_MAPS_API_KEY`, and `RESTAURANT_ADDRESS` are not required while those features stay disabled. Neon TLS is enforced by current connection URL handling. Frontend authentication currently uses Bearer JWTs in browser local storage, not cookies; production still requires HTTPS and strict CORS. Set a real production API URL, not localhost.
+## Enable delivery
+
+Set `GOOGLE_MAPS_API_KEY` for the Google Routes API and `RESTAURANT_ADDRESS` in the production API project's environment. Verify that an active delivery zone has the intended radius and fees. Stage a candidate with `DELIVERY_ENABLED=true` after the database migration. Verify an in-zone quote and rejection of an out-of-zone address through the [admin address quote](api-design.md#post-apiv1admindelivery-zonesquote) before enabling the production flag and promoting the candidate. [Latest preflight results](release-acceptance.md#delivery-preflight-28-december-2026)
 
 ## Database migrations and environments
 
