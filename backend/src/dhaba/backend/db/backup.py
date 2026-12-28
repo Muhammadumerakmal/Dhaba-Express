@@ -38,29 +38,43 @@ def main() -> int:
     if operation == "restore":
         logging.info("PostgreSQL restore verified record counts. Backup ID %s, database %s", result["id"], result["database"])
     else:
-        logging.info("PostgreSQL backup completed. Backup ID %s, bytes %s", result["id"], result["size_bytes"])
         try:
             removed = prune_expired_backups(UUID(result["id"]))
         except (BackupError, OSError):
-            logging.error("PostgreSQL backup retention failed. Backup ID %s", result["id"])
+            logging.error("PostgreSQL backup verification or retention failed. Backup ID %s", result["id"])
             return 1
+        logging.info("PostgreSQL backup completed. Backup ID %s, bytes %s", result["id"], result["size_bytes"])
         if removed:
             logging.info("PostgreSQL backup retention removed %s expired archives.", removed)
     return 0
+
+
+def run_daily_backup() -> None:
+    today = datetime.now(timezone.utc).date()
+    for entry in list_backups():
+        if datetime.fromisoformat(entry["created_at"]).date() != today:
+            continue
+        backup_id = UUID(entry["id"])
+        try:
+            removed = prune_expired_backups(backup_id)
+        except BackupError:
+            logging.warning("Daily PostgreSQL archive failed verification. Backup ID %s", backup_id)
+            continue
+        break
+    else:
+        backup_id = UUID(create_backup()["id"])
+        removed = prune_expired_backups(backup_id)
+        logging.info("Daily PostgreSQL archive created. Backup ID %s", backup_id)
+
+    if removed:
+        logging.info("Expired PostgreSQL archives removed: %s", removed)
 
 
 def schedule() -> int:
     """Run a single scheduler replica on a host with persistent private archives."""
     while True:
         try:
-            today = datetime.now(timezone.utc).date()
-            saved = next((item for item in list_backups() if datetime.fromisoformat(item["created_at"]).date() == today), None)
-            if saved is None:
-                saved = create_backup()
-                logging.info("Daily PostgreSQL archive created. Backup ID %s", saved["id"])
-            removed = prune_expired_backups(UUID(saved["id"]))
-            if removed:
-                logging.info("Expired PostgreSQL archives removed: %s", removed)
+            run_daily_backup()
         except (BackupError, psycopg.Error, OSError) as exc:
             logging.error("Daily PostgreSQL backup failed: %s", type(exc).__name__)
         # Recheck after downtime or failure. Persisted manifests supply the last successful day.

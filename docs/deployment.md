@@ -12,7 +12,7 @@ The browser uses explicit bearer access tokens. Turn on `AUTH_REFRESH_COOKIE_ENA
 
 MCP uses Streamable HTTP at `/mcp` with a Dhaba access token in the `Authorization` header. The tools list available menu items, check a dish, return a customer's own order status or return an admin-only sales summary. If a browser client sends an `Origin` header, it must match the API origin allowlist. [MCP transport](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports)
 
-`backend/Dockerfile` includes PostgreSQL 17 utilities. The Compose backup scheduler writes one daily archive per UTC day on a persistent private volume and verifies replacement integrity before retention. Use one scheduler replica and configure alerting on failed jobs. The same backend supports an admin-authorized restore to a separately configured empty `_restore_test` database. The current Vercel function service requires provisioned durable storage and a compatible external backup runner for those operations.
+The host-based backup CLI uses PostgreSQL utilities supplied by the operator and stores archives in an existing private, persistent directory. Run a single scheduler and configure alerting on failed jobs. The host-based backend supports an admin-authorized restore to a separately configured empty `_restore_test` database. The Vercel Function requires a worker and durable storage to expose those operations from the hosted admin panel.
 
 ## Optional combined Services topology
 
@@ -98,6 +98,8 @@ The application does not automatically start kitchen jobs on timers. Kitchen sta
 The current WebSocket polls the database every two seconds per connected customer. Vercel routes each socket to one Function instance and closes it at the configured duration. Because status is persisted and the client reconnects/reloads, no process-local event bus is needed for correctness. Capacity/cost testing is still required; if polling load is too high, a Vercel-native Queues or managed Vercel Marketplace realtime design must be reviewed separately without changing customer authorization or event semantics.
 
 ## Backup limitation and Vercel-only architecture
+
+On 28 December 2026 the linked API project `dhaba-express-jc45` had a FastAPI Function deployment, no connected Blob store and no dedicated production backup or restore connection settings. The account uses Vercel Hobby and the API project root is `backend/`. The Daemons beta requires a repository-root project. Its Hobby memory allowance of 420 GiB-hours per month is shorter than a month of continuous operation at the 1 GiB minimum. The approved design needs a compatible project and plan, or a separately approved persistent worker host. [Vercel Daemons limits and project requirements](https://examples.vercel.com/kb/guide/vercel-daemons)
 
 The existing backup code's local directory is not durable across Vercel Function invocations, and `pg_dump`/`pg_restore` are not guaranteed in the Python runtime. Function maximum duration can also terminate a large backup or restore. Therefore the current daily backup and admin recovery feature is **not deployment-ready on Vercel unchanged**.
 

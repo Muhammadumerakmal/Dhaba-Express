@@ -63,10 +63,12 @@ Provision an owner-only backup directory on encrypted storage. Use a service acc
 
 On Windows, create a daily task in **Task Scheduler → Create Task** with a dedicated service account, a daily trigger such as 02:00, and the following action. Configure the account environment before enabling the task and limit simultaneous runs to one.
 
-- Program `F:\day-21\dhaba-express-web\backend\.venv\Scripts\python.exe`
+- Program `<checkout>\backend\.venv\Scripts\python.exe`
 - Arguments `-m dhaba.backend.db.backup`
-- Start in `F:\day-21\dhaba-express-web\backend`
-- Account environment `PYTHONPATH=F:\day-21\dhaba-express-web\backend\src` and required database/backup settings. The private backend `.env` may supply application settings.
+- Start in `<checkout>\backend`
+- Account environment `PYTHONPATH=<checkout>\backend\src` and the required database and backup settings. The private backend `.env` may supply application settings.
+
+For a persistent host running one `schedule` process, today's archive is reused only after its SHA-256 digest and archive catalog pass verification. If no archive for the UTC day passes, the scheduler creates a fresh one and logs the failed verification.
 
 Capture the task's exit status and logs through the host's scheduler or service log collection and alert on a nonzero exit, a missing daily archive or a failed recovery drill. The verifying account needs read access to the specific scheduled task and permission to inspect the backup inventory or its monitoring records. An operator who already has that access can supply the task trigger and last-run evidence without changing task permissions. Record the newest archive timestamp and configured retention policy, verify the expected archive generations, and confirm storage capacity. Retention and encryption access belong to the deployment operator. On systems with a terminal from the backend directory, the equivalent command is `$env:PYTHONPATH='src'; uv run python -m dhaba.backend.db.backup`.
 

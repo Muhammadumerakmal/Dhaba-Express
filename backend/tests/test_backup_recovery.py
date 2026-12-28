@@ -12,6 +12,7 @@ from alembic import command
 from sqlalchemy import create_engine, insert
 
 from dhaba.backend.core.config import settings
+from dhaba.backend.db.backup import run_daily_backup
 from dhaba.backend.models import Category, Food
 from dhaba.backend.services.backup import BackupError, create_backup, list_backups, prune_expired_backups, restore_backup
 from tests.conftest import DEPLOYMENT_DATABASE_URLS, migration_config
@@ -91,6 +92,18 @@ def test_archive_integrity_preserves_records_and_relationships(monkeypatch):
         assert prune_expired_backups(replacement_id) == 1
         assert not archive.exists() and not manifest.exists()
         assert [entry["id"] for entry in list_backups()] == [replacement["id"]]
+
+        monkeypatch.setattr(settings, "BACKUP_RETENTION_DAYS", None)
+        run_daily_backup()
+        assert [entry["id"] for entry in list_backups()] == [replacement["id"]]
+
+        current_archive.write_bytes(original[:-1] + bytes([original[-1] ^ 1]))
+        run_daily_backup()
+        backups = list_backups()
+        assert len(backups) == 2
+        assert backups[0]["id"] != replacement["id"]
+        run_daily_backup()
+        assert list_backups() == backups
     finally:
         source_engine.dispose()
         restore_engine.dispose()

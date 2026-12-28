@@ -175,16 +175,21 @@ def list_backups() -> list[dict]:
     return sorted(backups, key=lambda backup: backup["created_at"], reverse=True)
 
 
+def _verify_archive(directory: Path, backup_id: UUID, metadata: dict) -> Path:
+    archive = _archive_path(directory, backup_id, metadata["size_bytes"])
+    if _digest(archive) != metadata["sha256"]:
+        raise BackupError("Backup archive integrity check failed.")
+    _run("pg_restore", ["--list", str(archive)])
+    return archive
+
+
 def prune_expired_backups(verified_backup_id: UUID) -> int:
-    """Apply the backup host's retention policy after verifying a newly written archive."""
-    if settings.BACKUP_RETENTION_DAYS is None:
-        return 0
+    """Verify the saved archive before applying the optional retention policy."""
     directory = _directory()
     newest = _read_manifest(directory, verified_backup_id)
-    archive = _archive_path(directory, verified_backup_id, newest["size_bytes"])
-    if _digest(archive) != newest["sha256"]:
-        raise BackupError("New backup archive integrity check failed. Retention was not applied.")
-    _run("pg_restore", ["--list", str(archive)])
+    _verify_archive(directory, verified_backup_id, newest)
+    if settings.BACKUP_RETENTION_DAYS is None:
+        return 0
     cutoff = datetime.fromisoformat(newest["created_at"]) - timedelta(days=settings.BACKUP_RETENTION_DAYS)
     removed = 0
     for entry in directory.glob("*.json"):
@@ -220,10 +225,7 @@ def restore_backup(backup_id: UUID, confirmation: str) -> dict:
         raise BackupError("Restore requires a different database ending in _restore_test.")
     if confirmation != name:
         raise BackupError("Restore confirmation must match the configured destination database name.")
-    archive = _archive_path(directory, backup_id, metadata["size_bytes"])
-    if _digest(archive) != metadata["sha256"]:
-        raise BackupError("Backup archive integrity check failed.")
-    _run("pg_restore", ["--list", str(archive)])
+    archive = _verify_archive(directory, backup_id, metadata)
     with psycopg.connect(**options, autocommit=True) as conn:
         if not conn.execute("SELECT pg_try_advisory_lock(%s)", (_RESTORE_LOCK,)).fetchone()[0]:
             raise BackupError("Another restore is already running.")
