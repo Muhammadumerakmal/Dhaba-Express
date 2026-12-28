@@ -66,3 +66,8 @@ Release validation used GitHub `main` at `a66bdba4ad2796c6af140c3732fd1c9e90a729
 5. After authorization for a preview deployment, apply candidate migrations to the isolated preview database, seed synthetic data, repeat all four browser workflows, and exercise an authenticated WSS reconnect across the deployed timeout with HTTP fallback. Review and authorize the production deploy after all gates pass.
 
 The current production decision is **NOT READY FOR PRODUCTION**.
+
+## Delivery preflight (28 December 2026)
+
+- The live API reported delivery disabled. An authenticated read confirmed one active delivery zone.
+- Six local delivery and feature-flag tests passed. The controlled provider responses exercised both Maps integrations, minimum fees, the delivery radius, provider failure, missing routes and administrator authorization for the address quote.

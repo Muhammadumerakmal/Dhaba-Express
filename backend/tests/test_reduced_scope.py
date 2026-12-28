@@ -40,6 +40,16 @@ async def test_public_configuration_reports_launch_flags(client, monkeypatch):
     assert compatibility_response.status_code == 200
     assert compatibility_response.json() == response.json()
 
+    monkeypatch.setattr(settings, "DELIVERY_ENABLED", True)
+    monkeypatch.setattr(settings, "GOOGLE_MAPS_API_KEY", "")
+    monkeypatch.setattr(settings, "RESTAURANT_ADDRESS", "Restaurant")
+    response = await client.get("/api/v1/config/features")
+    assert response.json()["delivery_enabled"] is False
+
+    monkeypatch.setattr(settings, "GOOGLE_MAPS_API_KEY", "test-key")
+    response = await client.get("/api/v1/config/features")
+    assert response.json()["delivery_enabled"] is True
+
 
 @pytest.mark.asyncio
 async def test_weather_endpoint_reports_disabled_without_fallback(client, monkeypatch):

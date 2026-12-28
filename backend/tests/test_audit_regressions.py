@@ -1,6 +1,7 @@
 """Regression checks for checkout, cash, RBAC and the kitchen API."""
 
 import asyncio
+import json
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -386,21 +387,42 @@ async def test_websocket_owner_initial_status_and_change(client, restaurant, set
     await to_thread.run_sync(can_track)
 
 
-async def test_map_quote_enforces_delivery_limit(client, restaurant, monkeypatch):
+@pytest.mark.parametrize("legacy", [False, True], ids=["routes", "distance-matrix"])
+async def test_map_quote_enforces_delivery_limit(client, restaurant, monkeypatch, legacy):
     owner = auth((await login(client, "customer"))["access_token"])
+    admin = auth((await login(client, "admin"))["access_token"])
     food, option, _ = restaurant
     monkeypatch.setattr(settings, "GOOGLE_MAPS_API_KEY", "test-key")
     monkeypatch.setattr(settings, "RESTAURANT_ADDRESS", "Restaurant")
+    monkeypatch.setattr(settings, "GOOGLE_MAPS_DISTANCE_URL",
+                        "https://maps.googleapis.com/maps/api/distancematrix/json" if legacy else None)
     distance = 5000
     route_status = "OK"
 
     def respond(request):
         if request.url.path.endswith("/forecast"):
             return httpx2.Response(200, json={"current": {"precipitation": 1}})
-        assert request.url.params["destinations"] == "Customer address"
-        return httpx2.Response(200, json={
-            "status": "OK", "rows": [{"elements": [{"status": route_status, "distance": {"value": distance}}]}],
-        })
+        if legacy:
+            assert request.method == "GET"
+            assert request.url.params["destinations"] == "Customer address"
+            return httpx2.Response(200, json={
+                "status": "OK", "rows": [{"elements": [{"status": route_status, "distance": {"value": distance}}]}],
+            })
+        assert request.method == "POST"
+        assert request.url.host == "routes.googleapis.com"
+        assert request.url.path == "/directions/v2:computeRoutes"
+        assert request.headers["x-goog-api-key"] == "test-key"
+        assert request.headers["x-goog-fieldmask"] == "routes.distanceMeters"
+        assert json.loads(request.content) == {
+            "origin": {"address": "Restaurant"},
+            "destination": {"address": "Customer address"},
+            "travelMode": "DRIVE",
+        }
+        if route_status == "UNKNOWN_ERROR":
+            return httpx2.Response(503)
+        if route_status == "ZERO_RESULTS":
+            return httpx2.Response(200, json={})
+        return httpx2.Response(200, json={"routes": [{"distanceMeters": distance}]})
 
     real_client = httpx2.AsyncClient
     monkeypatch.setattr(httpx2, "AsyncClient", lambda **_: real_client(transport=httpx2.MockTransport(respond)))
@@ -414,10 +436,19 @@ async def test_map_quote_enforces_delivery_limit(client, restaurant, monkeypatch
     quote = await client.post("/orders/quote", headers=owner, json=request)
     assert quote.status_code == 200, quote.text
     assert quote.json()["delivery_fee_cents"] == 250
+    admin_quote = "/api/v1/admin/delivery-zones/quote"
+    address = {"address": " Customer address "}
+    assert (await client.post(admin_quote, headers=owner, json=address)).status_code == 403
+    quote = await client.post(admin_quote, headers=admin, json=address)
+    assert quote.status_code == 200, quote.text
+    assert quote.json()["fee_cents"] == 250
     distance = 6500
     response = await client.post("/orders", headers=owner, json=request)
     assert response.status_code == 400, response.text
     distance = 1000
+    route_status = "ZERO_RESULTS"
+    response = await client.post("/orders/quote", headers=owner, json=request)
+    assert response.status_code == 400, response.text
     route_status = "UNKNOWN_ERROR"
     response = await client.post("/orders/quote", headers=owner, json=request)
     assert response.status_code == 503, response.text

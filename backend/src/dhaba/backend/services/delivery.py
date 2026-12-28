@@ -11,6 +11,9 @@ from dhaba.backend.repositories.delivery_zone import DeliveryZoneRepository
 from dhaba.backend.models.delivery_zone import DeliveryZone
 
 
+GOOGLE_ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
+
+
 class DeliveryService:
     """Delivery business logic service."""
 
@@ -72,33 +75,58 @@ class DeliveryService:
         """Use the distance provider to validate an address before quoting delivery."""
         if not settings.DELIVERY_ENABLED:
             raise HTTPException(status_code=503, detail="Delivery is unavailable during this launch. Pickup is available.")
-        if not settings.GOOGLE_MAPS_API_KEY or not settings.RESTAURANT_ADDRESS:
+        if not settings.delivery_configured:
             raise HTTPException(status_code=503, detail="Delivery estimates are unavailable. Pickup is available.")
-        params = {
-            "origins": settings.RESTAURANT_ADDRESS,
-            "destinations": address,
-            "units": "metric",
-            "key": settings.GOOGLE_MAPS_API_KEY,
-        }
         try:
             async with provider_client(self.client) as client:
-                response = await client.get(settings.GOOGLE_MAPS_DISTANCE_URL, params=params, timeout=5)
-                response.raise_for_status()
-                result = response.json()
-            if result["status"] != "OK":
-                raise ValueError("Distance provider did not return a result")
-            route = result["rows"][0]["elements"][0]
-            if route["status"] in {"NOT_FOUND", "ZERO_RESULTS"}:
-                raise HTTPException(status_code=400, detail="Delivery address is outside the service area. Pickup is available.")
-            if route["status"] != "OK":
-                raise ValueError("Distance provider did not validate the route")
-            distance_meters = route["distance"]["value"]
-            if type(distance_meters) is not int or distance_meters < 0:
+                distance_meters = await self._route_distance(client, address)
+            if distance_meters is not None and (type(distance_meters) is not int or distance_meters < 0):
                 raise ValueError("Distance provider returned an invalid distance")
-            distance_km = distance_meters / 1000
+            distance_km = None if distance_meters is None else distance_meters / 1000
         except (httpx2.HTTPError, KeyError, ValueError, IndexError, TypeError, OverflowError):
             raise HTTPException(status_code=503, detail="Delivery estimates are unavailable. Pickup is available.") from None
+        if distance_km is None:
+            raise HTTPException(status_code=400, detail="Delivery address is outside the service area. Pickup is available.")
         quote = await self.calculate_fee(distance_km)
         if not quote["within_limit"]:
             raise HTTPException(status_code=400, detail="Delivery address is outside the service area. Pickup is available.")
         return quote
+
+    async def _route_distance(self, client: httpx2.AsyncClient, address: str) -> int | None:
+        legacy_endpoint = settings.GOOGLE_MAPS_DISTANCE_URL
+        if legacy_endpoint:
+            response = await client.get(legacy_endpoint, params={
+                "origins": settings.RESTAURANT_ADDRESS,
+                "destinations": address,
+                "units": "metric",
+                "key": settings.GOOGLE_MAPS_API_KEY,
+            }, timeout=5)
+            response.raise_for_status()
+            result = response.json()
+            if result["status"] != "OK":
+                raise ValueError("Distance provider did not return a result")
+            route = result["rows"][0]["elements"][0]
+            if route["status"] in {"NOT_FOUND", "ZERO_RESULTS"}:
+                return None
+            if route["status"] != "OK":
+                raise ValueError("Distance provider did not validate the route")
+            return route["distance"]["value"]
+
+        response = await client.post(
+            GOOGLE_ROUTES_URL,
+            headers={"X-Goog-Api-Key": settings.GOOGLE_MAPS_API_KEY, "X-Goog-FieldMask": "routes.distanceMeters"},
+            json={
+                "origin": {"address": settings.RESTAURANT_ADDRESS},
+                "destination": {"address": address},
+                "travelMode": "DRIVE",
+            },
+            timeout=5,
+        )
+        response.raise_for_status()
+        result = response.json()
+        if not isinstance(result, dict):
+            raise ValueError("Distance provider returned an invalid response")
+        routes = result.get("routes", [])
+        if not isinstance(routes, list):
+            raise ValueError("Distance provider returned an invalid route list")
+        return routes[0]["distanceMeters"] if routes else None

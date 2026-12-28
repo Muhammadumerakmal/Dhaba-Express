@@ -168,7 +168,7 @@ async def health():
 async def public_feature_configuration():
     """Expose only public launch capabilities so the storefront can fail closed."""
     features = {
-        "delivery_enabled": settings.DELIVERY_ENABLED,
+        "delivery_enabled": settings.delivery_configured,
         "weather_estimates_enabled": settings.WEATHER_ESTIMATES_ENABLED,
     }
     if settings.sandbox_payments:

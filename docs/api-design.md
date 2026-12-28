@@ -2,7 +2,7 @@
 
 ## Reduced-scope launch configuration
 
-`GET /api/v1/config/features` is a public, unauthenticated capability response containing only `delivery_enabled` and `weather_estimates_enabled`. `/config/features` is the first-party compatibility alias. The storefront uses it to fail closed; provider features default to disabled. With delivery disabled, order quotes and checkout reject delivery before distance lookup or fee calculation, while pickup remains available. With weather disabled, the estimate endpoint returns `503` and tracking includes no delivery estimate. See [deployment configuration](deployment.md).
+`GET /api/v1/config/features` is a public, unauthenticated response that includes `delivery_enabled` and `weather_estimates_enabled`. `/config/features` is the first-party compatibility alias. Delivery is advertised when `DELIVERY_ENABLED` is true and both `GOOGLE_MAPS_API_KEY` and `RESTAURANT_ADDRESS` are set. When delivery is unavailable, checkout offers pickup. With weather disabled, the estimate endpoint returns `503` and tracking includes no delivery estimate. See [deployment configuration](deployment.md).
 
 ## 1. Overview
 This document defines the REST API endpoints for the Dhaba Express V1 full-stack web application. The API is built with **Python + FastAPI** and follows REST conventions. All endpoints use **JWT authentication** (Bearer token in `Authorization` header) except public auth endpoints.
@@ -589,6 +589,12 @@ Admin: Create new delivery zone.
 
 ### 6.19 `PUT /api/v1/admin/delivery-zones/{zone_id}`
 Admin: Update delivery zone configuration.
+
+### `POST /api/v1/admin/delivery-zones/quote`
+
+Administrators can submit `{"address":"<public landmark or delivery address>"}` to verify the same mapped distance, active zone and fee used at checkout. This leaves orders and zone configuration untouched. A verified quote returns `200`. An address outside the active service area or without a route returns `400`. Disabled delivery or an unavailable provider returns `503`.
+
+For a delivery release, configure the Google Routes API key, restaurant address and an active delivery zone. Run the quote against the candidate API with `DELIVERY_ENABLED=true` before promoting it. Existing Google projects with Distance Matrix access can set `GOOGLE_MAPS_DISTANCE_URL` to retain their legacy integration. [Google Routes API](https://developers.google.com/maps/documentation/routes/compute-route-over)
 
 ---
 

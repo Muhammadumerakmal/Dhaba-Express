@@ -4,9 +4,11 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, status
 
 from dhaba.backend.api.deps import DbDep, AdminUser, CurrentUser
+from dhaba.backend.core.provider_http import ProviderHttp
 from dhaba.backend.services.delivery import DeliveryService
 from dhaba.backend.models.audit_log import AuditLog
 from dhaba.backend.schemas.delivery import (
+    DeliveryAddressQuote,
     DeliveryZoneCreate,
     DeliveryZoneResponse,
     DeliveryZoneUpdate,
@@ -56,3 +58,9 @@ async def calculate_fee(fee_data: DeliveryFeeCalculate, db: DbDep, current_user:
     service = DeliveryService(db)
     result = await service.calculate_fee(fee_data.distance_km, fee_data.is_delivery)
     return result
+
+
+@admin_router.post("/quote", response_model=DeliveryFeeResponse)
+async def quote_address(quote: DeliveryAddressQuote, db: DbDep, admin: AdminUser, client: ProviderHttp):
+    """Check an address against the live distance provider and active zones."""
+    return await DeliveryService(db, client).quote_address(quote.address)

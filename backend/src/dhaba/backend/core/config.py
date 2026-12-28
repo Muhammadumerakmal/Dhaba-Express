@@ -62,7 +62,12 @@ class Settings(BaseSettings):
     # Google Maps Platform
     GOOGLE_MAPS_API_KEY: str | None = None
     RESTAURANT_ADDRESS: str | None = None
-    GOOGLE_MAPS_DISTANCE_URL: str = "https://maps.googleapis.com/maps/api/distancematrix/json"
+    GOOGLE_MAPS_DISTANCE_URL: str | None = None
+
+    @property
+    def delivery_configured(self) -> bool:
+        return bool(self.DELIVERY_ENABLED and (self.GOOGLE_MAPS_API_KEY or "").strip()
+                    and (self.RESTAURANT_ADDRESS or "").strip())
 
     # Rate limiting
     RATE_LIMIT_DEFAULT: str = "60/minute"
