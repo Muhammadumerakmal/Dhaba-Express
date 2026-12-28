@@ -20,6 +20,10 @@ export function MenuPanel({ mode = "menu" }: { mode?: "menu" | "availability" | 
   const panel = usePanel(mode === "menu" ? loadMenu : foodsOnly);
   const [search, setSearch] = useState("");
   const { data, busy, run } = panel;
+  const query = search.trim().toLowerCase();
+  const matchingFoods = data?.foods.filter((food) => food.name.toLowerCase().includes(query)) ?? [];
+  const dishAction = mode === "availability" ? "Edit price and availability"
+    : mode === "customizations" ? "Manage options" : "Edit dish";
 
   function saveCategory(event: FormEvent<HTMLFormElement>, id?: string) {
     const form = event.currentTarget;
@@ -115,73 +119,78 @@ export function MenuPanel({ mode = "menu" }: { mode?: "menu" | "availability" | 
             ) : (
               <p className="muted-sm m-0">Add a category before creating a dish.</p>
             ))}
-            {!!data.foods.length && <Field label="Search dishes"><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></Field>}
+            {!!data.foods.length && <div className="mb-3">
+              <Field label="Search dishes"><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></Field>
+            </div>}
             {!data.foods.length && <p className="muted-sm m-0">No dishes have been added.</p>}
-            {!!data.foods.length && !data.foods.some((food) => food.name.toLowerCase().includes(search.trim().toLowerCase())) && <p className="muted-sm">No dishes match this search.</p>}
-            {data.foods.filter((food) => food.name.toLowerCase().includes(search.trim().toLowerCase())).map((food) => (
+            {!!data.foods.length && !matchingFoods.length && <p className="muted-sm">No dishes match this search.</p>}
+            {matchingFoods.map((food) => food.is_soft_deleted ? (
+              <div key={food.id} className="admin-item admin-item-heading">
+                <span>{food.name}</span>
+                <span className="text-sm font-semibold text-muted">{money(food.price)}</span>
+                <StatusBadge tone="neutral">Archived</StatusBadge>
+              </div>
+            ) : (
               <details key={food.id} className="admin-item">
                 <summary>
                   <span>{food.name}</span>
                   <span className="text-sm font-semibold text-muted">{money(food.price)}</span>
-                  {food.is_soft_deleted
-                    ? <StatusBadge tone="neutral">Archived</StatusBadge>
-                    : !food.is_available ? <StatusBadge tone="amber">Unavailable</StatusBadge> : null}
+                  {!food.is_available && <StatusBadge tone="amber">Unavailable</StatusBadge>}
+                  <span className="admin-item-action">{dishAction}</span>
                 </summary>
-                {!food.is_soft_deleted && (
-                  <div className="subpanel grid gap-4">
-                    {mode !== "customizations" && <form
-                      key={JSON.stringify(food)}
-                      className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-3"
-                      onSubmit={(event) => saveFood(event, food.id)}
+                <div className="subpanel grid gap-4">
+                  {mode !== "customizations" && <form
+                    key={JSON.stringify(food)}
+                    className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-3"
+                    onSubmit={(event) => saveFood(event, food.id)}
+                  >
+                    <FoodFields food={food} categories={data.categories} operational={mode === "availability"} />
+                    <button disabled={busy} className={buttonClass}>Save dish</button>
+                  </form>}
+
+                  {mode === "menu" && data.imageUploads && <form className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+                    onSubmit={(event) => saveImage(event, food.id)}>
+                    <Field label="Dish photo"><input name="image" type="file" required accept="image/jpeg,image/png,image/webp" /></Field>
+                    <button disabled={busy} className={buttonClass}>{food.image_url ? "Replace photo" : "Upload photo"}</button>
+                  </form>}
+
+                  {mode === "menu" && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-[var(--line)] pt-3">
+                    <p className="field-hint">Changes go live on the storefront right away. Archiving hides the dish without deleting order history.</p>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className="btn btn-danger btn-sm"
+                      onClick={async () => {
+                        if (await confirm({ title: `Archive ${food.name}?`, description: "Customers will no longer see this dish on the menu.", confirmLabel: "Archive dish", destructive: true })) {
+                          void run(() => api.deactivateFood(food.id), "Dish archived.");
+                        }
+                      }}
                     >
-                      <FoodFields food={food} categories={data.categories} operational={mode === "availability"} />
-                      <button disabled={busy} className={buttonClass}>Save dish</button>
-                    </form>}
+                      Archive dish
+                    </button>
+                  </div>}
 
-                    {mode === "menu" && data.imageUploads && <form className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]"
-                      onSubmit={(event) => saveImage(event, food.id)}>
-                      <Field label="Dish photo"><input name="image" type="file" required accept="image/jpeg,image/png,image/webp" /></Field>
-                      <button disabled={busy} className={buttonClass}>{food.image_url ? "Replace photo" : "Upload photo"}</button>
-                    </form>}
-
-                    {mode === "menu" && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-[var(--line)] pt-3">
-                      <p className="field-hint">Changes go live on the storefront right away. Archiving hides the dish without deleting order history.</p>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        className="btn btn-danger btn-sm"
-                        onClick={async () => {
-                          if (await confirm({ title: `Archive ${food.name}?`, description: "Customers will no longer see this dish on the menu.", confirmLabel: "Archive dish", destructive: true })) {
-                            void run(() => api.deactivateFood(food.id), "Dish archived.");
-                          }
-                        }}
+                  {mode === "customizations" && <div className="grid gap-3 border-t border-dashed border-[var(--line)] pt-3">
+                    <h3 className="m-0 text-sm font-extrabold tracking-tight">Customizations</h3>
+                    {food.customizations.length === 0 && (
+                      <p className="field-hint">No customization options yet — add one below. Required options are pre-selected for customers.</p>
+                    )}
+                    {food.customizations.map((option) => (
+                      <form
+                        key={JSON.stringify(option)}
+                        className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5"
+                        onSubmit={(event) => saveOption(event, food.id, option.id)}
                       >
-                        Archive dish
-                      </button>
-                    </div>}
-
-                    {mode === "customizations" && <div className="grid gap-3 border-t border-dashed border-[var(--line)] pt-3">
-                      <h3 className="m-0 text-sm font-extrabold tracking-tight">Customizations</h3>
-                      {food.customizations.length === 0 && (
-                        <p className="field-hint">No customization options yet — add one below. Required options are pre-selected for customers.</p>
-                      )}
-                      {food.customizations.map((option) => (
-                        <form
-                          key={JSON.stringify(option)}
-                          className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5"
-                          onSubmit={(event) => saveOption(event, food.id, option.id)}
-                        >
-                          <OptionFields option={option} />
-                          <button disabled={busy} className={buttonClass}>Save option</button>
-                        </form>
-                      ))}
-                      <form className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={(event) => saveOption(event, food.id)}>
-                        <OptionFields />
-                        <button disabled={busy} className={buttonClass}>Add option</button>
+                        <OptionFields option={option} />
+                        <button disabled={busy} className={buttonClass}>Save option</button>
                       </form>
-                    </div>}
-                  </div>
-                )}
+                    ))}
+                    <form className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={(event) => saveOption(event, food.id)}>
+                      <OptionFields />
+                      <button disabled={busy} className={buttonClass}>Add option</button>
+                    </form>
+                  </div>}
+                </div>
               </details>
             ))}
           </section>
