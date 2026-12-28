@@ -6,6 +6,7 @@ import { SiteHeader } from "@/components/site-header";
 import { StorefrontChrome } from "@/components/storefront-chrome";
 import { ConfirmProvider } from "@/components/confirm-dialog";
 import { ToastProvider } from "@/components/toast";
+import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import "./globals.css";
 import "./operations.css";
 import "./interactions.css";
@@ -29,6 +30,7 @@ export const viewport: Viewport = {
   themeColor: "#174f3c",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -42,6 +44,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <div id="main-content" tabIndex={-1}>{children}</div>
           <ScrollToTop />
           <Suspense><StorefrontChrome><SiteFooter /></StorefrontChrome></Suspense>
+          <Suspense><StorefrontChrome><MobileBottomNav /></StorefrontChrome></Suspense>
         </ConfirmProvider></ToastProvider>
       </body>
     </html>

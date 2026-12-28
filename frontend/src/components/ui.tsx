@@ -3,7 +3,7 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import { dishVisual, type BadgeTone } from "@/lib/format";
 
-export type IconName = "grid" | "receipt" | "settings" | "chat" | "star" | "bell" | "flame" | "cash" | "menu" | "profile" | "search" | "lock" | "dish" | "check" | "clock" | "warning" | "arrow-left" | "calendar";
+export type IconName = "grid" | "receipt" | "settings" | "chat" | "star" | "bell" | "flame" | "cash" | "menu" | "profile" | "search" | "lock" | "dish" | "check" | "clock" | "warning" | "arrow-left" | "calendar" | "home" | "cart";
 
 const ICON_PATHS: Record<IconName, string> = {
   grid: "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z",
@@ -24,6 +24,8 @@ const ICON_PATHS: Record<IconName, string> = {
   warning: "M12 3 2.5 20h19z M12 9v5 M12 17h.01",
   "arrow-left": "M19 12H5 M12 19l-7-7 7-7",
   calendar: "M4 5h16v16H4z M8 3v4 M16 3v4 M4 10h16 M8 14h2 M14 14h2 M8 17h2",
+  home: "M3 10.5 12 3l9 7.5 M5 9.5V21h14V9.5 M9 21v-6h6v6",
+  cart: "M6 6h15l-1.5 8.5a1 1 0 0 1-1 .85H9.2a1 1 0 0 1-1-.75L5.2 3.8A1 1 0 0 0 4.2 3H2 M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm8 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2z",
 };
 
 export function AppIcon({ name, className = "" }: { name: IconName; className?: string }) {
