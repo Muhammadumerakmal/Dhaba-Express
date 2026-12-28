@@ -8,7 +8,7 @@ import { initials, roleLabel } from "@/lib/format";
 import { roleHome } from "@/lib/workspaces";
 import { signOut, useUser } from "@/lib/shop";
 import { useConfirm } from "@/components/confirm-dialog";
-import { Alert, AppIcon, EmptyState, LoadingBlock, PageHeader, StatusBadge, type IconName } from "@/components/ui";
+import { Alert, AppIcon, EmptyState, LoadingScreen, PageHeader, StatusBadge, type IconName } from "@/components/ui";
 
 type QuickLink = { href: string; icon: IconName; title: string; desc: string };
 
@@ -47,9 +47,8 @@ export default function ProfilePage() {
 
   if (user === undefined) {
     return (
-      <main className="page-shell page-shell-narrow">
-        <PageHeader eyebrow="Your account" title="Profile" />
-        <LoadingBlock label="Loading session…" />
+      <main className="page-shell">
+        <LoadingScreen label="Loading your account" detail="Checking your session before opening your profile." />
       </main>
     );
   }

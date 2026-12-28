@@ -6,7 +6,7 @@ import { roleHome } from "@/lib/workspaces";
 import { api, messageOf, type Ticket } from "@/lib/api";
 import { ticketStatusLabel, ticketStatusTone } from "@/lib/format";
 import { useUser } from "@/lib/shop";
-import { Alert, EmptyState, LoadingBlock, Notice, PageHeader, StatusBadge } from "@/components/ui";
+import { Alert, EmptyState, LoadingBlock, LoadingScreen, Notice, PageHeader, StatusBadge } from "@/components/ui";
 
 export function SupportDesk() {
   const user = useUser();
@@ -64,8 +64,7 @@ export function SupportDesk() {
   if (user === undefined) {
     return (
       <main className="page-shell">
-        <PageHeader eyebrow="We're here to help" title="Support" />
-        <LoadingBlock label="Loading session…" />
+        <LoadingScreen label="Loading your account" detail="Checking your session before opening support." />
       </main>
     );
   }

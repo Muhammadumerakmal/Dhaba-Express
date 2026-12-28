@@ -11,7 +11,7 @@ import {
 } from "@/lib/format";
 import { money, useUser } from "@/lib/shop";
 import {
-  Alert, AppIcon, EmptyState, LoadingBlock, PageHeader, Skeleton, Stars, StatusBadge,
+  Alert, AppIcon, EmptyState, LoadingScreen, PageHeader, Skeleton, Stars, StatusBadge,
 } from "@/components/ui";
 
 type Item = Order["items"][number];
@@ -98,8 +98,7 @@ export default function OrdersPage() {
   if (user === undefined) {
     return (
       <main className="page-shell">
-        <PageHeader eyebrow="Your account" title="My orders" />
-        <LoadingBlock label="Loading session…" />
+        <LoadingScreen label="Loading your account" detail="Checking your session before showing your orders." />
       </main>
     );
   }

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { api, messageOf, type Notification } from "@/lib/api";
 import { formatDateTime, timeAgo } from "@/lib/format";
 import { useUser } from "@/lib/shop";
-import { Alert, AppIcon, EmptyState, LoadingBlock, PageHeader, Skeleton, StatusBadge } from "@/components/ui";
+import { Alert, AppIcon, EmptyState, LoadingScreen, PageHeader, Skeleton, StatusBadge } from "@/components/ui";
 
 export default function NotificationsPage() {
   const user = useUser();
@@ -79,9 +79,8 @@ export default function NotificationsPage() {
 
   if (user === undefined) {
     return (
-      <main className="page-shell page-shell-narrow">
-        <PageHeader eyebrow="Your inbox" title="Notifications" />
-        <LoadingBlock label="Loading session…" />
+      <main className="page-shell">
+        <LoadingScreen label="Loading your account" detail="Checking your session before opening your inbox." />
       </main>
     );
   }
