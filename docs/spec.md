@@ -341,3 +341,7 @@ Deliver:
 - Deployment instructions.
 - GitHub repository.
 - Customer and admin workflows are manually tested.
+
+## 24. Final completion pass (2026-12-28)
+
+Audited against the master completion prompt. Core and bonus code paths required by the prompt are present in the repository (auth/lockout/refresh rotation, RBAC, menu/cart/orders, cash+sandbox payment flows, delivery/weather feature flags, kitchen FIFO/capacity, SSE/WebSocket tracking, admin/staff dashboards, MCP read-only tools, Docker/compose, Vercel config, migrations, tests). Local evidence from this pass: backend pytest 93 passed/7 skipped; frontend lint, TypeScript, tests (5 passed), and production build passed. Not claimed as deployed/hosted-verified from this session due missing Vercel/Neon/provider access; deployment/runtime verification remains an external gate.

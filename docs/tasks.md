@@ -195,6 +195,17 @@ The 63 milestone rows count as **34 VERIFIED, 26 PARTIAL, 3 DEFERRED, 0 OPEN**. 
 - The audit started from GitHub `main` at `a66bdba`. Both production Vercel services passed public smoke. Hosted staging, the live deployment metadata, and durable private backup and recovery remain release gates.
 - Delivery and weather are disabled in production. Pickup is the launch fulfillment mode.
 
+## Final completion pass (2026-12-28, local)
+
+This pass audited the existing `main` checkout (dirty worktree contained small frontend loading-state changes plus local artifact files). No secrets were committed. `docs/kitchen-workflow-decision.md` was preserved.
+
+- **Code audit:** confirmed existing implementation for customer/admin/kitchen/staff flows, Argon2+JWT access/refresh sessions, refresh rotation/revocation, login lockout, RBAC/ownership checks, SSE order events, authenticated WebSockets, sandbox payment flow with idempotency, delivery/weather feature flags, MCP read-only tools, Cloudinary upload interface, Alembic migrations, Dockerfiles/compose, and Vercel service config.
+- **Fix applied:** `frontend/src/components/operations-shell.tsx` type import adjusted (`ManagementSection`) so Next.js production type-check/build succeeds.
+- **Backend tests (local):** `cd backend && uv run pytest -p no:cacheprovider -q` → **93 passed, 7 skipped** (0 failed). Skips are environment-dependent (real PostgreSQL/Neon, isolated backup restore DBs, locked wsproto TCP case as previously documented).
+- **Frontend checks (local):** `npm run lint` exit 0; `npx tsc --noEmit` exit 0; `npm test` → **5 passed, 0 failed**; `npm run build` (Next.js 16.5.3 Turbopack) exit 0.
+- **Not verified in this pass (blocked/no access):** live Vercel deployment promotion from this session, direct Neon migration/runtime against production credentials, hosted browser acceptance on preview/production, durable Vercel backup/restore runtime, and live provider credentials (Maps/weather/Cloudinary real uploads). These remain PARTIAL/BLOCKED by environment/access, not code absence.
+- **Status summary (master prompt):** Core/bonus code paths are present in-repo; local validation is green with documented skips. Production deployment verification requires authorized Vercel/Neon access and must not be faked.
+
 <details>
 <summary>Original planning and review notes</summary>
 
