@@ -31,3 +31,17 @@ build/
 .DS_Store
 Thumbs.db
 .vercel/
+
+# Local secrets/artifacts (never commit)
+Dhaba-Express-operations-passwords.txt
+image.png
+backend_test_out.txt
+frontend_build*.txt
+frontend_lint.txt
+_lint_out.txt
+_tsc_out.txt
+_tsc2_out.txt
+_test_out.txt
+_build_out.txt
+_build2_out.txt
+frontend/.appdata/
