@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, messageOf, type KitchenBoard, type KitchenOrder } from "@/lib/api";
 import { formatDateTime, orderStatusTone, portionLabel, statusLabel } from "@/lib/format";
-import { Alert, LoadingBlock, Notice, PageHeader, StatusBadge } from "@/components/ui";
+import { Alert, LoadingScreen, Notice, PageHeader, StatusBadge } from "@/components/ui";
 import { EstimateTimer } from "@/components/operational-timer";
 
 const REFRESH_MS = 5000;
@@ -89,9 +89,12 @@ export default function KitchenDashboardPage() {
   return <main className="page-shell page-shell-wide">
     <PageHeader title="Kitchen board" actions={<button className="btn btn-secondary btn-sm" type="button"
       disabled={refreshing || !!busyId} onClick={() => void refresh()}>{refreshing ? "Refreshing…" : "Refresh board"}</button>} />
-    {connectionError && <div className="mb-4"><Alert>{connectionError} {board && "Showing the last synced board. Cooking actions resume after the next successful sync."}</Alert></div>}
+    {connectionError && <div className="mb-4">
+      <Alert>{connectionError} {board && "Showing the last synced board. Cooking actions resume after the next successful sync."}</Alert>
+      {!board && <button type="button" className="btn btn-secondary mt-3" onClick={() => void refresh()}>Try again</button>}
+    </div>}
     {actionError && <div className="mb-4"><Alert>{actionError}</Alert></div>}
-    {!board && !connectionError && <LoadingBlock label="Loading kitchen queue…" />}
+    {!board && !connectionError && <LoadingScreen label="Loading kitchen board" detail="Connecting to the live kitchen queue." />}
     {board && <>
       <section className="panel kitchen-summary" aria-label="Kitchen overview">
         <div><strong>{board.status.orders_preparing} / {board.status.max_simultaneous_preparing}</strong><span>Stoves in use</span></div>
