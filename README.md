@@ -42,11 +42,9 @@ From `backend/`, run `uv run pytest -p no:cacheprovider -q` for local SQLite reg
 
 Run `npm run lint` and `npm run build` from `frontend/`. For a Windows environment that blocks Next.js child process spawning, set `DHABA_BUILD_WORKER_THREADS=1` before the build. This selects Next.js worker threads and its TypeScript API checker. If the build cannot access the roaming telemetry directory, use `NEXT_TELEMETRY_DISABLED=1` and an `APPDATA` directory writable by the build.
 
-## Development containers
+## Browser tests
 
-Set `DHABA_LOCAL_DB_PASSWORD` to a URL-safe development password and `DHABA_LOCAL_SECRET` to a unique value of at least 32 characters. Run `docker compose up --build`. The migration service prepares the PostgreSQL database before the API starts. The storefront and API bind to loopback on ports 3000 and 8000. Run `docker compose --profile backups up --build` to include the daily scheduler and its private named volume. Use `DHABA_LOCAL_SANDBOX=true` only in an isolated test environment.
-
-The browser suite runs with `npm run test:e2e` from `frontend/`. Point `DHABA_E2E_WEB_URL` and `DHABA_E2E_API_URL` at the dedicated, migrated loopback environment. Set `DHABA_E2E_BROWSER` to an installed Chromium executable or install the browser with Playwright. Supply the synthetic `SEED_ADMIN_PASSWORD` and `SEED_KITCHEN1_PASSWORD` through the test process environment.
+The browser suite runs with `npm run test:e2e` from `frontend/`. Point `DHABA_E2E_WEB_URL` and `DHABA_E2E_API_URL` at a dedicated, migrated loopback environment. Set `DHABA_E2E_BROWSER` to an installed Chromium executable or install the browser with Playwright. Supply the synthetic `SEED_ADMIN_PASSWORD` and `SEED_KITCHEN1_PASSWORD` through the test process environment.
 
 ## Deployment configuration
 

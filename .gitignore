@@ -26,6 +26,18 @@ build/
 
 # Nested local checkout
 /dhaba-express-web/
+/dhaba-starter/
+
+# Local outputs / temp
+.appdata/
+_build*_out.txt
+_lint_out.txt
+_test_out.txt
+_tsc*_out.txt
+backend_test_out.txt
+frontend_build*.txt
+frontend_lint.txt
+Dhaba-Express-operations-passwords.txt
 
 # OS
 .DS_Store
