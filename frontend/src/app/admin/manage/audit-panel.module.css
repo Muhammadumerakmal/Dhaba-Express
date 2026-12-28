@@ -12,17 +12,8 @@
   padding: clamp(.9rem, 2vw, 1.25rem);
 }
 
-.search,
-.searchBox {
+.search {
   min-width: 0;
-}
-
-.searchBox {
-  display: block;
-}
-
-.filters .searchBox input[type="search"] {
-  padding-inline-start: 2.5rem;
 }
 
 .actions {

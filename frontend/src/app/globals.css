@@ -73,6 +73,7 @@ textarea {
   border-radius: 0.7rem;
   background-color: #fff;
   padding: 0.55rem 0.8rem;
+  padding-inline: var(--control-padding-inline, 0.8rem);
   color: var(--ink);
   font-size: 0.93rem;
   box-shadow: inset 0 1px 2px rgba(40, 45, 35, 0.03);
@@ -735,8 +736,8 @@ input[type="file"] { padding: 0.45rem; }
 .hero-menu-link:hover { background: #ffe2ba; border-color: #ffe2ba; color: var(--green-dark); }
 .hero-secondary { border-color: #849a8e; color: var(--surface); }
 .hero-secondary:hover { background: var(--green); color: white; }
-.hero-art { position: relative; overflow: hidden; min-height: 14rem; }
-.hero-photo { object-fit: cover; object-position: 78% center; }
+.hero-art { position: relative; overflow: hidden; }
+.hero-photo { object-fit: cover; object-position: right center; }
 .service-strip {
   display: flex;
   justify-content: center;
@@ -797,11 +798,12 @@ input[type="file"] { padding: 0.45rem; }
 .dish-buy .btn { flex: 1 1 auto; }
 .cart-edit-link { margin-top: 0.4rem; font-size: 0.85rem; text-align: left; }
 
-@media (max-width: 52rem) { .menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 45rem) {
+@media (max-width: 52rem) {
+  .menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .storefront-hero { grid-template-columns: minmax(0, 1fr); }
-  .hero-art { min-height: clamp(12rem, 51vw, 19rem); }
-  .hero-photo { object-position: 70% 58%; }
+  .hero-art { aspect-ratio: 3 / 2; }
+}
+@media (max-width: 45rem) {
   .service-strip { flex-wrap: wrap; justify-content: flex-start; gap: 0.7rem 1.3rem; }
 }
 @media (max-width: 34rem) {
@@ -825,12 +827,13 @@ input[type="file"] { padding: 0.45rem; }
 .cart-dock .ui-icon { width: 1rem; height: 1rem; }
 
 .menu-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
-.search-box { position: relative; min-width: min(100%, 16rem); flex: 0 1 19rem; }
-.search-box input { padding-inline: 2.5rem; }
-.search-box input::-webkit-search-cancel-button { display: none; }
+.search-box { position: relative; display: block; min-width: 0; }
+.search-box > input { --control-padding-inline: 2.5rem 0.8rem; }
+.menu-search-control .search-box > input { --control-padding-inline: 2.5rem; }
+.menu-search-control input::-webkit-search-cancel-button { display: none; }
 .search-icon {
   position: absolute;
-  left: 0.85rem;
+  inset-inline-start: 0.85rem;
   top: 50%;
   transform: translateY(-50%);
   width: 1.1rem;
@@ -840,7 +843,7 @@ input[type="file"] { padding: 0.45rem; }
 }
 .search-box .search-clear {
   position: absolute;
-  right: 0.35rem;
+  inset-inline-end: 0.35rem;
   top: 50%;
   transform: translateY(-50%);
   min-height: 2rem;

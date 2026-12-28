@@ -70,7 +70,7 @@ export function AuditPanel() {
       <form className={`panel ${styles.filters}`} role="search" aria-label="Filter audit history" onSubmit={search}>
         <label className={`label ${styles.search}`}>
           Search activity
-          <span className={`search-box ${styles.searchBox}`}>
+          <span className="search-box">
             <AppIcon name="search" className="search-icon" />
             <input type="search" placeholder="Action, username, or ID" maxLength={100}
               value={query} onChange={(event) => setQuery(event.target.value)} />
