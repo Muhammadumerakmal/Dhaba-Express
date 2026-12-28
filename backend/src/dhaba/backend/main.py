@@ -15,9 +15,15 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from dhaba.backend.core.config import settings
 from dhaba.backend.core.database import engine
+from dhaba.backend.core.provider_http import provider_client
 from dhaba.backend.core.rate_limit import limiter
 from dhaba.backend.models.operational_task import OperationalTask
 from dhaba.backend.models.order import Order
+from dhaba.backend.models.food import Food
+from dhaba.backend.models.payment import SandboxPaymentAttempt
+from dhaba.backend.models.rate_limit_bucket import RateLimitBucket
+from dhaba.backend.models.refresh_session import RefreshSession
+from dhaba.backend.models.user import User
 
 # Import API routers
 from dhaba.backend.api.auth import router as auth_router
@@ -34,7 +40,8 @@ from dhaba.backend.api.backups import router as backup_router
 from dhaba.backend.api.notifications import router as notification_router
 from dhaba.backend.api.reviews import router as review_router
 from dhaba.backend.api.staff import router as staff_router
-from dhaba.backend.api.websocket import router as websocket_router
+from dhaba.backend.api.websocket import router as websocket_router, stream_router
+from dhaba.backend.api.mcp import mcp_lifespan, mcp_route
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -44,8 +51,13 @@ logging.getLogger("httpx2").setLevel(logging.WARNING)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Dispose of pooled database connections on shutdown. Alembic manages schema."""
-    yield
-    await engine.dispose()
+    try:
+        async with provider_client() as client, mcp_lifespan() as mcp:
+            app.state.provider_http = client
+            app.state.mcp = mcp
+            yield
+    finally:
+        await engine.dispose()
 
 
 app = FastAPI(
@@ -106,8 +118,11 @@ async def protect_http_responses(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if request.url.scheme == "https":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
     if request.url.path.startswith("/auth/") or "authorization" in request.headers:
-        response.headers["Cache-Control"] = "no-store"
+        response.headers.setdefault("Cache-Control", "no-store")
     return response
 
 
@@ -117,10 +132,12 @@ for router in (
     menu_router, orders_router, payments_router, kitchen_router, inventory_router,
     delivery_router, weather_router, support_router, admin_router, admin_menu_router,
     admin_inventory_router, admin_delivery_router, backup_router, notification_router, review_router, staff_router,
+    stream_router,
 ):
     app.include_router(router, prefix="/api/v1")
     app.include_router(router, include_in_schema=False)
 app.include_router(websocket_router)
+app.router.routes.append(mcp_route)
 
 
 @app.get("/")
@@ -137,6 +154,10 @@ async def health():
             await connection.execute(
                 select(Order, OperationalTask).select_from(Order).outerjoin(OperationalTask).limit(0)
             )
+            await connection.execute(select(User, RefreshSession).join(RefreshSession).limit(0))
+            await connection.execute(select(Food.image_url).limit(0))
+            await connection.execute(select(SandboxPaymentAttempt.id).limit(0))
+            await connection.execute(select(RateLimitBucket.key).limit(0))
     except SQLAlchemyError as exc:
         raise HTTPException(status_code=503, detail="Database unavailable") from exc
     return {"status": "healthy"}
@@ -146,7 +167,12 @@ async def health():
 @app.get("/config/features", include_in_schema=False)
 async def public_feature_configuration():
     """Expose only public launch capabilities so the storefront can fail closed."""
-    return {
+    features = {
         "delivery_enabled": settings.DELIVERY_ENABLED,
         "weather_estimates_enabled": settings.WEATHER_ESTIMATES_ENABLED,
     }
+    if settings.sandbox_payments:
+        features["sandbox_payments_enabled"] = True
+    if settings.image_uploads:
+        features["image_uploads_enabled"] = True
+    return features

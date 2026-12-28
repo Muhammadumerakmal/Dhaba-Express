@@ -7,12 +7,24 @@ from anyio import to_thread
 from sqlalchemy import select, func
 
 from dhaba.backend.core.security import hash_password
+from dhaba.backend.models.audit_log import AuditLog
 from dhaba.backend.models.order import Order
 from dhaba.backend.models.ingredient import Ingredient
 from dhaba.backend.models.user import OPERATIONAL_ROLES, User
 from dhaba.backend.models.order_item import OrderItem
 from dhaba.backend.models.payment import Payment
 from dhaba.backend.models.tax_configuration import TaxConfiguration
+
+
+def sales_periods(daily: list[dict], period: str) -> list[dict]:
+    totals = {}
+    for row in daily:
+        day = date.fromisoformat(row["date"])
+        start = day.replace(day=1) if period == "month" else day - timedelta(days=day.weekday())
+        bucket = totals.setdefault(start, {"date": start.isoformat(), "orders": 0, "revenue_cents": 0})
+        bucket["orders"] += row["orders"]
+        bucket["revenue_cents"] += row["revenue_cents"]
+    return list(totals.values())
 
 
 class AdminService:
@@ -36,13 +48,12 @@ class AdminService:
 
         # Revenue (delivered + picked_up only)
         result = await self.db.execute(
-            select(func.sum(Order.total_cents))
-            .where(Order.status.in_(["delivered", "picked_up"]))
+            select(func.coalesce(func.sum(Order.total_cents), 0), func.count(Order.id))
+            .where(Order.status.in_(["delivered", "picked_up"]), ~Order.payment.has(Payment.method == "sandbox"))
         )
-        total_revenue = result.scalar() or 0
+        total_revenue, completed = result.one()
 
         # Average order value
-        completed = orders_by_status.get("delivered", 0) + orders_by_status.get("picked_up", 0)
         avg_value = total_revenue // completed if completed else 0
 
         # Low stock ingredients
@@ -113,12 +124,16 @@ class AdminService:
 
     async def generate_report(self, date_from: date | None = None, date_to: date | None = None):
         """Build the shared report dataset for JSON and downloadable formats."""
-        period = []
-        if date_from:
-            period.append(Order.created_at >= datetime.combine(date_from, time.min, timezone.utc))
-        if date_to and date_to < date.max:
-            period.append(Order.created_at < datetime.combine(date_to + timedelta(days=1), time.min, timezone.utc))
-        completed = Order.status.in_(["delivered", "picked_up"])
+        def within_period(column):
+            clauses = []
+            if date_from:
+                clauses.append(column >= datetime.combine(date_from, time.min, timezone.utc))
+            if date_to and date_to < date.max:
+                clauses.append(column < datetime.combine(date_to + timedelta(days=1), time.min, timezone.utc))
+            return clauses
+
+        period = within_period(Order.created_at)
+        completed = Order.status.in_(["delivered", "picked_up"]) & ~Order.payment.has(Payment.method == "sandbox")
         result = await self.db.execute(select(func.count(Order.id)).where(completed, *period))
         total_orders = result.scalar() or 0
 
@@ -157,7 +172,15 @@ class AdminService:
             select(day, func.count(Order.id), func.sum(Order.total_cents))
             .where(completed, *period).group_by(day).order_by(day)
         )
+        daily = [{"date": str(day), "orders": count, "revenue_cents": total} for day, count, total in trends]
         inventory = await self.db.scalars(select(Ingredient).where(Ingredient.is_active).order_by(Ingredient.name))
+        statuses = await self.db.execute(select(Order.status, func.count(Order.id)).where(*period).group_by(Order.status))
+        activity = await self.db.execute(
+            select(User.username, AuditLog.action, func.count(AuditLog.id))
+            .join(User, AuditLog.user_id == User.id)
+            .where(User.role.in_((*OPERATIONAL_ROLES, "admin")), *within_period(AuditLog.created_at))
+            .group_by(User.username, AuditLog.action).order_by(User.username, AuditLog.action)
+        )
 
         report = {
             "period_start": date_from.isoformat() if date_from else None,
@@ -170,8 +193,11 @@ class AdminService:
                 {"method": method, "status": status, "count": count, "total_cents": cents}
                 for method, status, count, cents in payments
             ],
-            "sales_trend": [{"date": str(day), "orders": count, "revenue_cents": total}
-                            for day, count, total in trends],
+            "sales_trend": daily,
+            "weekly_sales": sales_periods(daily, "week"),
+            "monthly_sales": sales_periods(daily, "month"),
+            "orders_by_status": dict(statuses.all()),
+            "staff_activity": [{"username": username, "action": action, "count": count} for username, action, count in activity],
             "inventory_status": [
                 {"id": str(item.id), "name": item.name, "unit": item.unit,
                  "current_stock": item.current_stock, "minimum_stock": item.minimum_stock,

@@ -5,8 +5,10 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import HTTPException
+from httpx2 import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from dhaba.backend.core.config import settings
 from dhaba.backend.models.order import Order
 from dhaba.backend.models.order_item import OrderItem
 from dhaba.backend.models.payment import Payment
@@ -25,12 +27,13 @@ PORTION_INCREMENTS = {"regular": 0, "large": 1, "family": 2}
 
 
 class OrderService:
-    def __init__(self, db: AsyncSession):
+    def __init__(self, db: AsyncSession, client: AsyncClient | None = None):
         self.db = db
         self.order_repo = OrderRepository(db)
         self.food_repo = FoodRepository(db)
         self.recipe_repo = RecipeRepository(db)
         self.ingredient_repo = IngredientRepository(db)
+        self.delivery = DeliveryService(db, client)
 
     async def _price_items(self, items: list[dict]):
         reservation = Counter()
@@ -100,7 +103,7 @@ class OrderService:
         if pickup_delivery == "delivery":
             if not address:
                 raise ValueError("Delivery address is required")
-            delivery = await DeliveryService(self.db).quote_address(address)
+            delivery = await self.delivery.quote_address(address)
             fee, distance = delivery["fee_cents"], delivery["distance_km"]
 
         lines, reservation, extras_total = await self._price_items(items)
@@ -120,7 +123,7 @@ class OrderService:
     async def place_order(self, user_id: UUID, items: list[dict], pickup_delivery: str,
                           delivery_address: str | None = None, payment_method: str | None = None,
                           expected_total_cents: int | None = None, *, checkout_key: UUID | None = None,
-                          checkout_fingerprint: str | None = None) -> Order:
+                          checkout_fingerprint: str | None = None, special_instructions: str | None = None) -> Order:
         if checkout_key is not None:
             previous = await self.order_repo.get_checkout(user_id, checkout_key)
             if previous is not None:
@@ -129,7 +132,9 @@ class OrderService:
                 return previous
 
         method = payment_method or ("pickup" if pickup_delivery == "pickup" else "cod")
-        if method != "advance_deposit" and method != ("pickup" if pickup_delivery == "pickup" else "cod"):
+        if method == "sandbox" and not settings.sandbox_payments:
+            raise HTTPException(status_code=403, detail="Sandbox payments are disabled")
+        if method not in {"sandbox", "advance_deposit", "pickup" if pickup_delivery == "pickup" else "cod"}:
             raise ValueError("Cash payment method does not match fulfillment")
         amounts, lines, reservation, tax_rate, _ = await self.checkout(
             items, pickup_delivery, delivery_address, reserve=True,
@@ -143,6 +148,7 @@ class OrderService:
             checkout_key=checkout_key, checkout_fingerprint=checkout_fingerprint,
             pickup_delivery=pickup_delivery,
             delivery_address=delivery_address.strip() if pickup_delivery == "delivery" else None,
+            special_instructions=(special_instructions or "").strip() or None,
             ingredient_reservation={str(key): qty for key, qty in reservation.items()},
             tax_basis_points=tax_rate, order_items=lines,
             payment=Payment(method=method, status="pending", amount_cents=amounts["total_cents"]),
@@ -168,8 +174,8 @@ class OrderService:
             raise ValueError("Cannot modify order after preparation begins")
         if order.ingredient_reservation is None or order.tax_basis_points is None:
             raise ValueError("This order predates inventory reservations and requires staff assistance")
-        if order.payment and order.payment.status != "pending":
-            raise ValueError("An order with received cash requires staff assistance")
+        if order.payment and order.payment.status not in {"pending", "failed"}:
+            raise ValueError("An order with a completed payment requires staff assistance")
         line_id = update_data.pop("item_id", None)
         if line_id is None and len(order.order_items) != 1:
             raise ValueError("Select a line item to modify")

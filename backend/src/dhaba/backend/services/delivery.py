@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dhaba.backend.core.config import settings
+from dhaba.backend.core.provider_http import provider_client
 from dhaba.backend.repositories.delivery_zone import DeliveryZoneRepository
 from dhaba.backend.models.delivery_zone import DeliveryZone
 
@@ -13,7 +14,8 @@ from dhaba.backend.models.delivery_zone import DeliveryZone
 class DeliveryService:
     """Delivery business logic service."""
 
-    def __init__(self, db: AsyncSession):
+    def __init__(self, db: AsyncSession, client: httpx2.AsyncClient | None = None):
+        self.client = client
         self.db = db
         self.zone_repo = DeliveryZoneRepository(db)
 
@@ -79,7 +81,7 @@ class DeliveryService:
             "key": settings.GOOGLE_MAPS_API_KEY,
         }
         try:
-            async with httpx2.AsyncClient(trust_env=False) as client:
+            async with provider_client(self.client) as client:
                 response = await client.get(settings.GOOGLE_MAPS_DISTANCE_URL, params=params, timeout=5)
                 response.raise_for_status()
                 result = response.json()

@@ -35,6 +35,10 @@ class CashPermission(BaseModel):
     can_verify_cash: bool
 
 
+class CatalogPermission(BaseModel):
+    can_manage_menu: bool
+
+
 class AccountStatus(BaseModel):
     is_active: bool
 
@@ -187,6 +191,19 @@ async def update_cash_permission(staff_id: UUID, data: CashPermission, db: DbDep
         staff.can_verify_cash = data.can_verify_cash
         db.add(AuditLog(user_id=admin.id, target_id=staff.id, target_table="users",
                         action="staff_cash_permission_changed", details=data.model_dump()))
+        await db.flush()
+    return staff
+
+
+@router.put("/staff/{staff_id}/catalog-permission", response_model=UserResponse)
+async def update_catalog_permission(staff_id: UUID, data: CatalogPermission, db: DbDep, admin: AdminUser):
+    staff = await db.scalar(select(User).where(User.id == staff_id, User.role.in_(OPERATIONAL_ROLES)).with_for_update())
+    if staff is None:
+        raise HTTPException(status_code=404, detail="Staff member not found")
+    if staff.can_manage_menu != data.can_manage_menu:
+        staff.can_manage_menu = data.can_manage_menu
+        db.add(AuditLog(user_id=admin.id, target_id=staff.id, target_table="users",
+                        action="staff_catalog_permission_changed", details=data.model_dump()))
         await db.flush()
     return staff
 

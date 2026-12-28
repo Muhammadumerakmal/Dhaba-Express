@@ -28,7 +28,7 @@ class IngredientRepository:
             query = query.where(
                 and_(
                     Ingredient.current_stock <= Ingredient.minimum_stock,
-                    Ingredient.is_active == True,
+                    Ingredient.is_active.is_(True),
                 )
             )
         query = query.offset(skip).limit(limit)

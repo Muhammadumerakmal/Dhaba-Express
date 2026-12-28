@@ -3,12 +3,19 @@
 import uuid
 from datetime import datetime, timedelta, timezone
 from math import ceil
+from typing import TYPE_CHECKING
+
 from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, JSON, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from dhaba.backend.core.database import Base
 from dhaba.backend.models.base import TimestampMixin, UUIDMixin
+
+if TYPE_CHECKING:
+    from dhaba.backend.models.order_item import OrderItem
+    from dhaba.backend.models.payment import Payment
+    from dhaba.backend.models.user import User
 
 
 class Order(TimestampMixin, UUIDMixin, Base):
@@ -28,6 +35,7 @@ class Order(TimestampMixin, UUIDMixin, Base):
         String(10), nullable=False  # pickup, delivery
     )
     delivery_address: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    special_instructions: Mapped[str | None] = mapped_column(String(500))
     delivery_distance_km: Mapped[float | None] = mapped_column(nullable=True)
     portion_size: Mapped[str] = mapped_column(String(10), default="regular", nullable=False)
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -73,11 +81,17 @@ class Order(TimestampMixin, UUIDMixin, Base):
         return self.payment.status if self.payment else None
 
     @property
+    def payment_method(self) -> str | None:
+        return self.payment.method if self.payment else None
+
+    @property
     def preparation_block_reason(self) -> str | None:
         if self.payment is None:
             return "Payment record is required"
         if self.payment.method == "advance_deposit" and self.payment.status == "pending":
             return "Advance cash verification is required"
+        if self.payment.method == "sandbox" and self.payment.status != "paid":
+            return "Sandbox payment is required"
         return None
 
     @property

@@ -1,6 +1,8 @@
 """Food item model with availability and soft delete."""
 
 import uuid
+from typing import TYPE_CHECKING
+
 from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Integer, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -8,11 +10,18 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from dhaba.backend.core.database import Base
 from dhaba.backend.models.base import TimestampMixin, UUIDMixin
 
+if TYPE_CHECKING:
+    from dhaba.backend.models.category import Category
+    from dhaba.backend.models.customization import Customization
+    from dhaba.backend.models.order_item import OrderItem
+    from dhaba.backend.models.recipe import Recipe
+
 
 class Food(TimestampMixin, UUIDMixin, Base):
     """Menu item (dish) available for ordering."""
 
     __tablename__ = "foods"
+    image_url: Mapped[str | None] = mapped_column(String(500))
 
     category_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),

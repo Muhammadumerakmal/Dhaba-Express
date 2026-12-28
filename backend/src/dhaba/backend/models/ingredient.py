@@ -1,10 +1,15 @@
 """Restaurant inventory ingredient model."""
 
+from typing import TYPE_CHECKING
+
 from sqlalchemy import Boolean, CheckConstraint, Index, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from dhaba.backend.core.database import Base
 from dhaba.backend.models.base import TimestampMixin, UUIDMixin
+
+if TYPE_CHECKING:
+    from dhaba.backend.models.recipe import Recipe
 
 
 class Ingredient(TimestampMixin, UUIDMixin, Base):

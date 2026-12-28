@@ -19,14 +19,15 @@ class UserLogin(BaseModel):
 
 
 class RefreshRequest(BaseModel):
-    refresh_token: str
+    refresh_token: str | None = Field(default=None, max_length=4096)
 
 
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     expires_in: int
-    refresh_token: str
+    refresh_token: str | None
+    session_id: UUID
     user: "UserResponse"
 
 
@@ -37,6 +38,7 @@ class UserResponse(BaseModel):
     role: str
     is_active: bool
     can_verify_cash: bool = False
+    can_manage_menu: bool = False
 
     model_config = {"from_attributes": True}
 

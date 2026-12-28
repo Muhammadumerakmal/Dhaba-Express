@@ -52,3 +52,17 @@ class PaymentCreate(BaseModel):
     order_id: UUID
     method: Literal["advance_deposit", "cod", "pickup"]
     amount_cents: int = Field(gt=0)
+
+
+class SandboxPaymentRequest(BaseModel):
+    request_key: UUID
+    outcome: Literal["succeed", "fail"]
+
+
+class SandboxPaymentResponse(BaseModel):
+    id: UUID
+    status: Literal["paid", "failed"]
+    amount_cents: int
+    created_at: datetime
+
+    model_config = {"from_attributes": True}

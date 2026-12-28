@@ -1,8 +1,7 @@
 """Support ticket API routes."""
 
-from typing import Annotated
 from uuid import UUID
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, status
 
 from dhaba.backend.api.deps import DbDep, CurrentUser, AdminUser, CustomerUser
 from dhaba.backend.models.audit_log import AuditLog

@@ -1,11 +1,20 @@
 """User model with role-based access control."""
 
-from sqlalchemy import Boolean, CheckConstraint, String, false
-from sqlalchemy.dialects.postgresql import UUID
+from datetime import datetime
+
+from typing import TYPE_CHECKING
+
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Integer, String, false, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from dhaba.backend.core.database import Base
 from dhaba.backend.models.base import TimestampMixin, UUIDMixin
+
+if TYPE_CHECKING:
+    from dhaba.backend.models.audit_log import AuditLog
+    from dhaba.backend.models.order import Order
+    from dhaba.backend.models.payment import Payment
+    from dhaba.backend.models.support_ticket import SupportTicket
 
 OPERATIONAL_ROLES = ("kitchen_staff", "staff")
 
@@ -15,6 +24,7 @@ class User(TimestampMixin, UUIDMixin, Base):
 
     __tablename__ = "users"
     can_verify_cash: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default=false())
+    can_manage_menu: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default=false())
 
     username: Mapped[str] = mapped_column(String(50), unique=True, nullable=False, index=True)
     email: Mapped[str] = mapped_column(String(100), unique=True, nullable=False, index=True)
@@ -23,6 +33,8 @@ class User(TimestampMixin, UUIDMixin, Base):
         String(20), nullable=False, index=True
     )  # customer, admin, kitchen_staff, staff
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    failed_logins: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    login_locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (
         CheckConstraint("role IN ('customer', 'admin', 'kitchen_staff', 'staff')", name="check_valid_role"),

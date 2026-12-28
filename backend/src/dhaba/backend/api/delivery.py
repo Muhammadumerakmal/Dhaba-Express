@@ -1,8 +1,7 @@
 """Delivery API routes."""
 
-from typing import Annotated
 from uuid import UUID
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, HTTPException, status
 
 from dhaba.backend.api.deps import DbDep, AdminUser, CurrentUser
 from dhaba.backend.services.delivery import DeliveryService

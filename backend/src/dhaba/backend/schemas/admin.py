@@ -39,6 +39,10 @@ class ReportResponse(BaseModel):
     ingredient_consumption: List[dict]
     payment_reports: List[dict]
     sales_trend: List[dict]
+    weekly_sales: List[dict] = Field(default_factory=list)
+    monthly_sales: List[dict] = Field(default_factory=list)
+    orders_by_status: dict[str, int] = Field(default_factory=dict)
+    staff_activity: List[dict] = Field(default_factory=list)
     inventory_status: List[dict]
     format: str = "json"
     note: str | None = None

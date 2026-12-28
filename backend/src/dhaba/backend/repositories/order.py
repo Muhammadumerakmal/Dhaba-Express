@@ -89,7 +89,11 @@ class OrderRepository:
     async def first_eligible_waiting_id(self) -> UUID | None:
         return await self.db.scalar(
             select(Order.id).join(Payment, Payment.order_id == Order.id)
-            .where(Order.status == "waiting", or_(Payment.method != "advance_deposit", Payment.status != "pending"))
+            .where(Order.status == "waiting", or_(
+                Payment.method.in_(("pickup", "cod")),
+                (Payment.method == "advance_deposit") & (Payment.status.in_(("verified", "paid"))),
+                (Payment.method == "sandbox") & (Payment.status == "paid"),
+            ))
             .order_by(*_FIFO).limit(1)
         )
 

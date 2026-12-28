@@ -1,12 +1,18 @@
 """Order line item model."""
 
 import uuid
+from typing import TYPE_CHECKING
+
 from sqlalchemy import CheckConstraint, ForeignKey, Integer, String, JSON
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from dhaba.backend.core.database import Base
 from dhaba.backend.models.base import TimestampMixin, UUIDMixin
+
+if TYPE_CHECKING:
+    from dhaba.backend.models.food import Food
+    from dhaba.backend.models.order import Order
 
 
 class OrderItem(TimestampMixin, UUIDMixin, Base):

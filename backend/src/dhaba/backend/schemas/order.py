@@ -17,7 +17,8 @@ class OrderCreate(BaseModel):
     items: List[OrderItemCreate] = Field(min_length=1, max_length=50)
     pickup_delivery: Literal["pickup", "delivery"]
     delivery_address: Optional[str] = Field(default=None, max_length=500)
-    payment_method: Literal["advance_deposit", "cod", "pickup"] | None = None
+    payment_method: Literal["advance_deposit", "cod", "pickup", "sandbox"] | None = None
+    special_instructions: str | None = Field(default=None, max_length=500)
     expected_total_cents: int | None = Field(default=None, ge=0)
 
 
@@ -50,6 +51,8 @@ class OrderResponse(BaseModel):
     created_at: datetime
     items: List[OrderItemResponse] = Field(validation_alias="order_items")
     payment_status: Optional[str] = None
+    payment_method: str | None = None
+    special_instructions: str | None = None
 
     model_config = {"from_attributes": True}
 
@@ -72,6 +75,7 @@ class KitchenOrderResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     preparation_block_reason: str | None
+    special_instructions: str | None
     estimated_preparation_seconds: int
     estimated_ready_at: datetime | None
     order_items: list["KitchenItemResponse"]

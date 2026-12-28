@@ -15,7 +15,7 @@ from uuid import UUID, uuid4
 import psycopg
 from psycopg import sql
 
-from dhaba.backend import models  # Register ORM tables for scheduled CLI runs.
+from dhaba.backend import models as models  # Register ORM tables for scheduled CLI runs.
 from dhaba.backend.core.config import settings
 from dhaba.backend.core.database import Base
 from dhaba.backend.core.db_url import database_url, require_direct

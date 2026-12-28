@@ -2,12 +2,18 @@
 
 import uuid
 from datetime import datetime
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String
+from typing import TYPE_CHECKING
+
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, UniqueConstraint, Uuid
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from dhaba.backend.core.database import Base
 from dhaba.backend.models.base import TimestampMixin, UUIDMixin
+
+if TYPE_CHECKING:
+    from dhaba.backend.models.order import Order
+    from dhaba.backend.models.user import User
 
 
 class Payment(TimestampMixin, UUIDMixin, Base):
@@ -44,11 +50,11 @@ class Payment(TimestampMixin, UUIDMixin, Base):
     __table_args__ = (
         CheckConstraint("amount_cents > 0", name="check_positive_amount"),
         CheckConstraint(
-            "method IN ('advance_deposit', 'cod', 'pickup')",
+            "method IN ('advance_deposit', 'cod', 'pickup', 'sandbox')",
             name="check_valid_payment_method",
         ),
         CheckConstraint(
-            "status IN ('pending', 'verified', 'paid')",
+            "status IN ('pending', 'verified', 'paid', 'failed')",
             name="check_valid_payment_status",
         ),
         CheckConstraint(
@@ -67,3 +73,18 @@ class Payment(TimestampMixin, UUIDMixin, Base):
 
     def __repr__(self) -> str:
         return f"<Payment(order_id={self.order_id}, method={self.method}, status={self.status})>"
+
+
+class SandboxPaymentAttempt(TimestampMixin, UUIDMixin, Base):
+    __tablename__ = "sandbox_payment_attempts"
+
+    payment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("payments.id"))
+    request_key: Mapped[uuid.UUID] = mapped_column(Uuid)
+    status: Mapped[str] = mapped_column(String(15))
+    amount_cents: Mapped[int] = mapped_column(Integer)
+
+    __table_args__ = (
+        UniqueConstraint("payment_id", "request_key", name="uq_sandbox_payment_request"),
+        CheckConstraint("status IN ('paid', 'failed')", name="ck_sandbox_attempt_status"),
+        CheckConstraint("amount_cents > 0", name="ck_sandbox_attempt_amount"),
+    )

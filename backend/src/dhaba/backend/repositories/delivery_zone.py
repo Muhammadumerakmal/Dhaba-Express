@@ -19,7 +19,7 @@ class DeliveryZoneRepository:
 
     async def get_active(self) -> list[DeliveryZone]:
         result = await self.db.execute(
-            select(DeliveryZone).where(DeliveryZone.is_active == True)
+            select(DeliveryZone).where(DeliveryZone.is_active.is_(True))
         )
         return list(result.scalars().all())
 

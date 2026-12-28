@@ -6,6 +6,7 @@ from math import isfinite
 import httpx2
 
 from dhaba.backend.core.config import settings
+from dhaba.backend.core.provider_http import provider_client
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +21,8 @@ class WeatherService:
     - Weather failure must never stop order processing
     """
 
-    def __init__(self):
+    def __init__(self, client: httpx2.AsyncClient | None = None):
+        self.client = client
         self.weather_url = settings.WEATHER_URL
         self.api_key = settings.WEATHER_API_KEY
 
@@ -34,7 +36,7 @@ class WeatherService:
             return None
 
         try:
-            async with httpx2.AsyncClient() as client:
+            async with provider_client(self.client) as client:
                 params = {
                     "latitude": settings.WEATHER_LATITUDE if lat is None else lat,
                     "longitude": settings.WEATHER_LONGITUDE if lng is None else lng,
@@ -50,7 +52,7 @@ class WeatherService:
                 # Check if raining based on precipitation data
                 current = data["current"]
                 precipitation = current["precipitation"]
-                if not isinstance(precipitation, (int, float)) or not isfinite(precipitation) or precipitation < 0:
+                if type(precipitation) not in (int, float) or not isfinite(precipitation) or precipitation < 0:
                     raise ValueError("Invalid precipitation measurement")
 
                 if precipitation and precipitation > 0:

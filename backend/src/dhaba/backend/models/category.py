@@ -1,10 +1,15 @@
 """Menu category model."""
 
-from sqlalchemy import Boolean, ForeignKey, String
+from typing import TYPE_CHECKING
+
+from sqlalchemy import Boolean, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from dhaba.backend.core.database import Base
 from dhaba.backend.models.base import TimestampMixin, UUIDMixin
+
+if TYPE_CHECKING:
+    from dhaba.backend.models.food import Food
 
 
 class Category(TimestampMixin, UUIDMixin, Base):

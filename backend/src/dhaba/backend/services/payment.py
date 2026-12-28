@@ -1,22 +1,65 @@
 """Cash payment records and verification."""
 
 from datetime import datetime, timezone
+from typing import Literal, Protocol
 from uuid import UUID
 
 from fastapi import HTTPException
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dhaba.backend.models.audit_log import AuditLog
-from dhaba.backend.models.payment import Payment
+from dhaba.backend.core.config import settings
+from dhaba.backend.models.payment import Payment, SandboxPaymentAttempt
 from dhaba.backend.models.notification import Notification
 from dhaba.backend.repositories.payment import PaymentRepository
 from dhaba.backend.services.order import OrderService
+
+
+class PaymentProvider(Protocol):
+    def verify(self, outcome: Literal["succeed", "fail"]) -> Literal["paid", "failed"]: ...
+
+
+class SandboxPaymentProvider:
+    """Deterministic exercise provider for isolated environments."""
+
+    def verify(self, outcome: Literal["succeed", "fail"]) -> Literal["paid", "failed"]:
+        return "paid" if outcome == "succeed" else "failed"
 
 
 class PaymentService:
     def __init__(self, db: AsyncSession):
         self.db = db
         self.payment_repo = PaymentRepository(db)
+
+    async def process_sandbox(self, order_id: UUID, customer_id: UUID, request_key: UUID,
+                              outcome: Literal["succeed", "fail"], provider: PaymentProvider):
+        if not settings.sandbox_payments:
+            raise HTTPException(status_code=404, detail="Sandbox payments are unavailable")
+        order = await OrderService(self.db).get_order(order_id, customer_id, lock=True)
+        payment = order.payment
+        if payment is None or payment.method != "sandbox":
+            raise HTTPException(status_code=404, detail="Sandbox payment not found")
+        previous = await self.db.scalar(select(SandboxPaymentAttempt).where(
+            SandboxPaymentAttempt.payment_id == payment.id, SandboxPaymentAttempt.request_key == request_key,
+        ))
+        status = provider.verify(outcome)
+        if previous is not None:
+            if previous.status != status:
+                raise HTTPException(status_code=409, detail="This payment key was used for a different outcome")
+            return previous
+        if order.status != "waiting" or payment.status == "paid" or payment.amount_cents != order.total_cents:
+            raise HTTPException(status_code=409, detail="The order cannot accept another payment")
+        payment.status = status
+        if status == "paid":
+            payment.verified_at = datetime.now(timezone.utc)
+        attempt = SandboxPaymentAttempt(payment_id=payment.id, request_key=request_key,
+                                        status=status, amount_cents=payment.amount_cents)
+        self.db.add(attempt)
+        self.db.add(AuditLog(user_id=customer_id, target_id=payment.id, target_table="payments",
+                             action=f"sandbox_payment_{status}", details={"order_id": str(order.id)}))
+        await self.db.flush()
+        return attempt
 
     async def create_payment(self, order_id: UUID, method: str, amount_cents: int, customer_id: UUID):
         order = await OrderService(self.db).get_order(order_id, customer_id, lock=True)
@@ -41,6 +84,8 @@ class PaymentService:
         payment = order.payment
         if payment is None or payment.id != payment_id:
             raise HTTPException(status_code=404, detail="Payment not found")
+        if payment.method == "sandbox":
+            raise HTTPException(status_code=409, detail="Sandbox payments cannot be recorded as cash")
         if expected_amount_cents is not None and expected_amount_cents != payment.amount_cents:
             raise HTTPException(status_code=409, detail="The cash amount changed. Reload the order and confirm the current amount.")
         if payment.status == "paid" or (record_only and payment.status == "verified"):
@@ -66,6 +111,8 @@ class PaymentService:
         payment = order.payment
         if payment is None:
             raise HTTPException(status_code=404, detail="Payment not found")
+        if payment.method == "sandbox":
+            raise HTTPException(status_code=409, detail="Sandbox payments cannot be reconciled as cash")
         if payment.amount_cents != order.total_cents:
             raise HTTPException(status_code=409, detail="The saved order and payment totals differ. Review the order before recording cash.")
         if amount_cents != payment.amount_cents:

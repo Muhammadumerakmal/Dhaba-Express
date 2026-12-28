@@ -36,6 +36,7 @@ class FoodResponse(BaseModel):
     category_id: UUID
     name: str
     description: Optional[str]
+    image_url: str | None = None
     price: int
     cook_seconds: float
     is_available: bool

@@ -6,7 +6,7 @@ from sqlalchemy import DateTime, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from dhaba.backend.core.database import Base
+from dhaba.backend.core.database import Base as Base
 
 
 class TimestampMixin:

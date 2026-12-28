@@ -1,5 +1,6 @@
 """Application settings loaded from environment variables."""
 
+import os
 from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator
@@ -27,6 +28,8 @@ class Settings(BaseSettings):
     JWT_AUDIENCE: str = "dhaba-web"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=15, gt=0)
     REFRESH_TOKEN_EXPIRE_DAYS: int = Field(default=7, gt=0)
+    LOGIN_LOCK_SECONDS: int = Field(default=60, ge=1, le=3600)
+    AUTH_REFRESH_COOKIE_ENABLED: bool = False
 
     # Kitchen
     STOVES: int = Field(default=2, ge=1, le=2)
@@ -35,8 +38,20 @@ class Settings(BaseSettings):
     DELIVERY_ENABLED: bool = False
     WEATHER_ESTIMATES_ENABLED: bool = False
 
-    # Payment (pretend cash company)
-    PAYMENT_TIMEOUT: int = 2  # seconds
+    PAYMENT_SANDBOX_ENABLED: bool = False
+    CLOUDINARY_CLOUD_NAME: str | None = Field(default=None, pattern=r"^(?:[A-Za-z0-9_-]+)?$")
+    CLOUDINARY_API_KEY: SecretStr | None = None
+    CLOUDINARY_API_SECRET: SecretStr | None = None
+
+    @property
+    def sandbox_payments(self) -> bool:
+        return self.PAYMENT_SANDBOX_ENABLED and os.getenv("VERCEL_ENV") != "production"
+
+    @property
+    def image_uploads(self) -> bool:
+        return bool(self.CLOUDINARY_CLOUD_NAME and self.CLOUDINARY_API_KEY and
+                    self.CLOUDINARY_API_KEY.get_secret_value() and self.CLOUDINARY_API_SECRET and
+                    self.CLOUDINARY_API_SECRET.get_secret_value())
 
     # Weather API (dedicated weather service, configurable)
     WEATHER_URL: str = "https://api.open-meteo.com/v1/forecast"
@@ -54,6 +69,13 @@ class Settings(BaseSettings):
     RATE_LIMIT_AUTH: str = "10/minute"
     RATE_LIMIT_SENSITIVE: str = "30/minute"
     RATE_LIMIT_STORAGE_URI: str = "memory://"
+    RATE_LIMIT_DATABASE_ENABLED: bool | None = None
+
+    @property
+    def database_rate_limits(self) -> bool:
+        if self.RATE_LIMIT_DATABASE_ENABLED is not None:
+            return self.RATE_LIMIT_DATABASE_ENABLED
+        return os.getenv("VERCEL_ENV") == "production" and self.RATE_LIMIT_STORAGE_URI == "memory://"
 
     # CORS
     CORS_ORIGINS: str = "http://localhost:3000"

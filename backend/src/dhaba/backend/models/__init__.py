@@ -11,7 +11,9 @@ from dhaba.backend.models.operational_task import OperationalTask
 from dhaba.backend.models.order import Order
 from dhaba.backend.models.order_item import OrderItem
 from dhaba.backend.models.payment import Payment
+from dhaba.backend.models.rate_limit_bucket import RateLimitBucket
 from dhaba.backend.models.recipe import Recipe
+from dhaba.backend.models.refresh_session import RefreshSession
 from dhaba.backend.models.review import Review
 from dhaba.backend.models.support_ticket import SupportTicket
 from dhaba.backend.models.tax_configuration import TaxConfiguration
@@ -24,9 +26,11 @@ __all__ = [
     "Customization",
     "Ingredient",
     "Recipe",
+    "RefreshSession",
     "Order",
     "OrderItem",
     "Payment",
+    "RateLimitBucket",
     "DeliveryZone",
     "SupportTicket",
     "AuditLog",

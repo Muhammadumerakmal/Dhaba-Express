@@ -1,12 +1,18 @@
 """Recipe model - ingredient requirements for food items."""
 
 import uuid
+from typing import TYPE_CHECKING
+
 from sqlalchemy import ForeignKey, Integer, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from dhaba.backend.core.database import Base
 from dhaba.backend.models.base import TimestampMixin, UUIDMixin
+
+if TYPE_CHECKING:
+    from dhaba.backend.models.food import Food
+    from dhaba.backend.models.ingredient import Ingredient
 
 
 class Recipe(TimestampMixin, UUIDMixin, Base):

@@ -12,8 +12,9 @@ from dhaba.backend.models.payment import Payment
 from dhaba.backend.models.user import OPERATIONAL_ROLES, User
 from dhaba.backend.schemas.payment import (
     CashReceiptDetails, CashReconciliation, PaymentCreate, PaymentResponse, StaffPaymentResponse,
+    SandboxPaymentRequest, SandboxPaymentResponse,
 )
-from dhaba.backend.services.payment import PaymentService
+from dhaba.backend.services.payment import PaymentService, SandboxPaymentProvider
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
@@ -27,7 +28,7 @@ def require_cash_permission(user: User):
 async def pending_cash(db: DbDep, user: CurrentUser, offset: int = Query(0, ge=0),
                        order_id: UUID | None = None, view: Literal["open", "receipts"] = "open"):
     require_cash_permission(user)
-    query = select(Payment).join(Order)
+    query = select(Payment).join(Order).where(Payment.method != "sandbox")
     if view == "receipts":
         query = query.where(Payment.receipt_status.is_not(None)).order_by(Payment.received_at.desc(), Payment.id)
     else:
@@ -68,7 +69,7 @@ async def cash_receipt_details(order_id: UUID, db: DbDep, user: CurrentUser):
     result = await db.execute(
         select(Order.total_cents.label("order_total_cents"), Payment.amount_cents, Payment.status, Payment.receipt_status)
         .join(Payment, Payment.order_id == Order.id)
-        .where(Order.id == order_id)
+        .where(Order.id == order_id, Payment.method != "sandbox")
     )
     details = result.mappings().one_or_none()
     if details is None:
@@ -91,4 +92,12 @@ async def get_payment_by_order(order_id: UUID, db: DbDep, user: CurrentUser):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     return await PaymentService(db).get_payment_by_order(
         order_id, user.id if user.role == "customer" else None,
+    )
+
+
+@router.post("/sandbox/{order_id}", response_model=SandboxPaymentResponse)
+async def sandbox_payment(order_id: UUID, data: SandboxPaymentRequest, db: DbDep, customer: CustomerUser):
+    """Record a sandbox-only outcome using the server's saved order amount."""
+    return await PaymentService(db).process_sandbox(
+        order_id, customer.id, data.request_key, data.outcome, SandboxPaymentProvider(),
     )
