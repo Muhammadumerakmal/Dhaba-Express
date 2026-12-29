@@ -106,7 +106,7 @@ export function MenuCard({ food, categoryName, standalone = false }: {
           {categoryName && <p className="menu-category">{categoryName}</p>}
           {!standalone && <h3 className="menu-card-name"><Link href={href}>{food.name}</Link></h3>}
         </div>
-        <span className="menu-price">{money(startPrice)}</span>
+        <span className="menu-price"><small>From</small>{money(startPrice)}</span>
       </div>
       {food.description && <p className="menu-desc">{food.description}</p>}
       {food.is_available && cookMinutes > 0 && <p className="dish-estimate">
@@ -115,7 +115,7 @@ export function MenuCard({ food, categoryName, standalone = false }: {
       {!food.is_available ? <Notice tone="amber">Unavailable right now</Notice> : standalone
         ? <DishConfiguration food={food} submit="Add to bag" onSave={add} />
         : <button type="button" className="btn btn-secondary menu-configure" aria-label={`Customize ${food.name}`}
-          onClick={() => setDialogOpen(true)}>Customize <span aria-hidden="true">↗</span></button>}
+          onClick={() => setDialogOpen(true)}>Choose your extras <span aria-hidden="true">↗</span></button>}
     </div>
     {dialogOpen && <AppDialog titleId={titleId} onClose={() => setDialogOpen(false)}>
       <div className="dialog-content">

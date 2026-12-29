@@ -2,6 +2,10 @@
 
 **Status:** Implemented locally; frontend checks pass. Live-site and interactive browser acceptance remain unverified.
 
+## Storefront refinement — 29 December 2026
+
+The menu now offers category shortcuts alongside the existing category selector, an explicit filter reset and clearer starting-price labels. The featured menu has additional context and the hero photo has a corrected description. Frontend lint, TypeScript and unit tests were run; responsive browser and live-site acceptance remain unverified.
+
 ## Audit scope and route inventory
 
 The App Router contains 16 page modules and a custom not-found page (17 built route entries). All existing routes received the shared design system or the shared customer, kitchen, or admin presentation:

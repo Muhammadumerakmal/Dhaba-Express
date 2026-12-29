@@ -61,7 +61,7 @@ export function Storefront({ menuOnly = false }: { menuOnly?: boolean }) {
         </div>
         <div className="hero-art">
           <Image className="hero-photo" src="https://upload.wikimedia.org/wikipedia/commons/thumb/b/be/Punjabi_Chicken_Karahi.JPG/1280px-Punjabi_Chicken_Karahi.JPG"
-            alt="Chicken karahi in a copper pan with warm naan, green chutney and sliced onions"
+            alt="A pan of chicken karahi"
             fill preload sizes="(max-width: 64rem) calc(100vw - 2rem), (max-width: 78rem) calc(58vw - 1.16rem), 706px" />
         </div>
       </section>}
@@ -77,7 +77,7 @@ export function Storefront({ menuOnly = false }: { menuOnly?: boolean }) {
           <h1 id="menu-heading" className="section-title">The menu</h1>
           <p>Choose a dish, then pick your portion and extras.</p>
         </div> : <div className="section-intro">
-          <h2 id="menu-heading" className="section-title">From the kitchen</h2>
+          <div><p className="section-eyebrow">Made for your table</p><h2 id="menu-heading" className="section-title">From the kitchen</h2><p className="section-description">Find something delicious, just the way you like it.</p></div>
           <Link className="link" href="/menu">View full menu <span aria-hidden="true">↗</span></Link>
         </div>}
 
@@ -86,7 +86,7 @@ export function Storefront({ menuOnly = false }: { menuOnly?: boolean }) {
             <label className="label" htmlFor={searchId}>Search dishes</label>
             <div className="search-box">
               <AppIcon name="search" className="search-icon" />
-              <input ref={search} id={searchId} type="search" placeholder="Search by dish or ingredient"
+              <input ref={search} id={searchId} type="search" placeholder="Search dishes or descriptions"
                 value={query} onChange={(event) => setQuery(event.target.value)} />
               {query && <button type="button" className="search-clear" aria-label="Clear search" onClick={() => {
                 setQuery("");
@@ -110,6 +110,13 @@ export function Storefront({ menuOnly = false }: { menuOnly?: boolean }) {
           </label>
         </div>}
 
+        {menuOnly && menu && categories.length > 0 && <div className="category-browse" role="group" aria-label="Browse menu categories">
+          <span className="category-browse-label">Explore</span>
+          <button type="button" className="category-chip" aria-pressed={!category} onClick={() => setCategory("")}>All dishes</button>
+          {categories.map((group) => <button type="button" key={group.id} className="category-chip"
+            aria-pressed={category === group.id} onClick={() => setCategory(group.id)}>{group.name}</button>)}
+        </div>}
+
         {error && <div className="grid justify-items-start gap-3">
           <Alert>{error}</Alert>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => {
@@ -129,9 +136,12 @@ export function Storefront({ menuOnly = false }: { menuOnly?: boolean }) {
             </div>)}
           </div>
         </>}
-        {menuOnly && menu && <p className="menu-count" role="status">
-          {visible.length} {visible.length === 1 ? "dish" : "dishes"}{term ? ` for “${query.trim()}”` : ""}
-        </p>}
+        {menuOnly && menu && <div className="menu-results-bar">
+          <p className="menu-count" role="status">{visible.length} {visible.length === 1 ? "dish" : "dishes"}{term ? ` for “${query.trim()}”` : ""}</p>
+          {(category || term || sort !== "menu") && <button type="button" className="menu-reset" onClick={() => {
+            setCategory(""); setQuery(""); setSort("menu"); search.current?.focus();
+          }}>Clear filters</button>}
+        </div>}
         {menu && visible.length === 0 && <EmptyState icon="dish"
           title={term || category ? "No dishes match" : "No dishes available in this view"}>
           {(term || category) && <button type="button" className="btn btn-secondary" onClick={() => {
