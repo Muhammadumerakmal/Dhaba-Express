@@ -6,6 +6,8 @@ The in-app database backup and restore controls have been removed. Database reco
 
 Sample photographs: [Punjabi Chicken Karahi](https://commons.wikimedia.org/wiki/File:Punjabi_Chicken_Karahi.JPG) by Miansari66, released to the public domain, and [Briyani food](https://commons.wikimedia.org/wiki/File:Briyani_food.jpg) by ArulkumarRajamani, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). These are illustrative photos, not pictures of the restaurant's actual dishes. An uploaded catalog photo takes priority.
 
+Additional sample photographs: [garlic naan](https://commons.wikimedia.org/wiki/File:Restaurant_Rajasthan_(Paris)_-_Garlic_Naan_(2).jpg) by Benoît Prieur (CC0), [masala chai](https://commons.wikimedia.org/wiki/File:Masala_Chai.JPG) and [Punjabi lassi](https://commons.wikimedia.org/wiki/File:Punjabi_Lassi.JPG) by Miansari66 (public domain), [samosa](https://commons.wikimedia.org/wiki/File:Samosa_img.jpg) by KISUMAR123 (CC0), and [seekh kabab](https://commons.wikimedia.org/wiki/File:Seekh_Kabab.JPG) by Miansari66 (CC0).
+
 ## Backend setup
 
 Prerequisites are Python 3.11+, uv, and a Neon PostgreSQL database. Run the backend from `backend/` so the application and Alembic read the same `.env`. A local PostgreSQL server is unnecessary.
