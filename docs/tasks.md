@@ -1,5 +1,12 @@
 # Dhaba Express V1 — Tasks.md
 
+## 29 December 2026 scope change
+
+- Remove in-app backup and restore controls and HTTP routes; retain operator tooling and historical audit entries.
+- Use public-domain illustrative photos for the matching chicken karahi and biryani dishes, while preserving catalog uploads. Other dishes still require their own uploaded photos.
+- Hosted availability, independent database recovery, isolated PostgreSQL races, and browser acceptance require deployment access and separate verification.
+- Local validation: frontend lint, TypeScript and 5 unit tests passed. The production build compiled but failed when spawning TypeScript (`EPERM`). Backend pytest: 92 passed, 7 skipped, 2 failed because existing tests still expect the removed backup HTTP routes. The existing tests were retained. Hosted checks could not reach the documented frontend or API addresses from this environment.
+
 ## Completion brief checklist
 
 ### UI build sequence

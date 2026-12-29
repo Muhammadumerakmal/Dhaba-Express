@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import { dishPhoto } from "@/lib/dish-photos";
 import type { ReactNode } from "react";
 import { dishVisual, type BadgeTone } from "@/lib/format";
 
@@ -36,11 +37,12 @@ export function AppIcon({ name, className = "" }: { name: IconName; className?: 
   );
 }
 
-/** Abstract decorative dish tile; actual menu data remains API-driven. */
+/** Catalog photos and matching sample photography for known dishes. */
 export function DishVisual({ name, size = "md", badge, imageUrl }: {
   name: string; size?: "sm" | "md"; badge?: string; imageUrl?: string | null;
 }) {
   const { tone } = dishVisual(name);
+  imageUrl = dishPhoto(name, imageUrl);
   if (size === "sm") {
     return <span className="dish-visual dish-visual-sm" data-tone={tone} aria-hidden="true">
       {imageUrl ? <Image src={imageUrl} fill sizes="72px" className="object-cover" alt="" /> : <span className="dish-plate-mark" />}

@@ -144,7 +144,6 @@ function WorkspaceFrame({ role, user, onSignOut, children }: { role: WorkspaceRo
     delivery: "clock",
     notifications: "bell",
     audit: "search",
-    backups: "lock",
   };
 
   const nav: Array<[string, string, IconName]> = role === "admin"

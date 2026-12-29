@@ -4,7 +4,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   output: "standalone",
   images: {
-    remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com", pathname: "/*/image/upload/**", search: "" }],
+    remotePatterns: [
+      { protocol: "https", hostname: "res.cloudinary.com", pathname: "/*/image/upload/**", search: "" },
+      { protocol: "https", hostname: "upload.wikimedia.org", pathname: "/wikipedia/commons/thumb/b/be/Punjabi_Chicken_Karahi.JPG/**", search: "" },
+      { protocol: "https", hostname: "thumb.wikimedia.org", pathname: "/wikipedia/commons/thumb/2/25/Briyani_food.jpg/**", search: "" },
+    ],
   },
   async headers() {
     return [{

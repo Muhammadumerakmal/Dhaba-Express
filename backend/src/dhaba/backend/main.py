@@ -36,7 +36,6 @@ from dhaba.backend.api.delivery import admin_router as admin_delivery_router, ro
 from dhaba.backend.api.weather import router as weather_router
 from dhaba.backend.api.support import router as support_router
 from dhaba.backend.api.admin import router as admin_router
-from dhaba.backend.api.backups import router as backup_router
 from dhaba.backend.api.notifications import router as notification_router
 from dhaba.backend.api.reviews import router as review_router
 from dhaba.backend.api.staff import router as staff_router
@@ -131,7 +130,7 @@ app.include_router(auth_router)
 for router in (
     menu_router, orders_router, payments_router, kitchen_router, inventory_router,
     delivery_router, weather_router, support_router, admin_router, admin_menu_router,
-    admin_inventory_router, admin_delivery_router, backup_router, notification_router, review_router, staff_router,
+    admin_inventory_router, admin_delivery_router, notification_router, review_router, staff_router,
     stream_router,
 ):
     app.include_router(router, prefix="/api/v1")

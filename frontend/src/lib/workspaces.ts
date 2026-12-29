@@ -23,7 +23,6 @@ export const MANAGEMENT_SECTIONS = [
   ["delivery", "Delivery zones"],
   ["notifications", "Send notifications"],
   ["audit", "Audit history"],
-  ["backups", "Backup & restore"],
 ] as const;
 
 export type ManagementSection = (typeof MANAGEMENT_SECTIONS)[number][0];

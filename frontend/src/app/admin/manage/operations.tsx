@@ -5,7 +5,7 @@ import { CalendarField } from "@/components/calendar-field";
 
 import { useEffect, useState, type FormEvent } from "react";
 import { api, messageOf, type Food, type SalesReport, type Zone } from "@/lib/api";
-import { formatDateTime, paymentMethodLabel, reviewStatusTone, roleLabel, statusLabel, titleCase } from "@/lib/format";
+import { paymentMethodLabel, reviewStatusTone, roleLabel, statusLabel, titleCase } from "@/lib/format";
 import { money } from "@/lib/shop";
 import { Notice, Stars, StatusBadge } from "@/components/ui";
 import { boxClass, buttonClass, Feedback, Field, formValues, inputClass, usePagedPanel, usePanel } from "./panel";
@@ -14,7 +14,6 @@ const loadStaff = () => api.staff();
 const loadCustomers = (offset: number) => api.customers(offset);
 const loadZones = () => api.getDeliveryZones();
 const loadReviews = (offset: number) => api.moderation(offset);
-const loadBackups = () => api.backups();
 
 export function StaffPanel() {
   const confirm = useConfirm();
@@ -108,7 +107,6 @@ export function StaffPanel() {
     </section>
   );
 }
-
 export function CustomersPanel() {
   const confirm = useConfirm();
   const panel = usePagedPanel(loadCustomers, 100);
@@ -466,78 +464,6 @@ export function BroadcastPanel() {
           <span className="field-hint">You will be asked to confirm before a broadcast goes to everyone.</span>
         </div>
       </form>
-    </section>
-  );
-}
-
-function formatBytes(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
-export function BackupPanel() {
-  const confirm = useConfirm();
-  const panel = usePanel(loadBackups);
-  const [restored, setRestored] = useState("");
-  return (
-    <section className={boxClass} aria-labelledby="backups-heading">
-      <h2 id="backups-heading" className="panel-title">Database backups</h2>
-      <p className="panel-sub">
-        A backup is a snapshot of the live database. A restore is verified by copying it into the empty restore database you name below — the live data is never overwritten here.
-      </p>
-      <div className="mb-4"><Feedback {...panel} loading={!panel.data} /></div>
-      {restored && <div className="mb-4"><Notice>Restore verified — record counts checked in <strong>{restored}</strong>.</Notice></div>}
-      <button
-        type="button"
-        className={buttonClass}
-        disabled={panel.busy || !panel.data}
-        onClick={async () => {
-          if (await confirm({ title: "Create a database backup?", description: "This saves a snapshot to the configured private backup storage.", confirmLabel: "Create backup" })) {
-            void panel.run(() => api.createBackup(), "Backup created.");
-          }
-        }}
-      >
-        {panel.busy ? "Working…" : "Create backup"}
-      </button>
-      {panel.data?.length === 0 && <p className="muted-sm m-0 mt-3">No backups recorded yet — create the first one above.</p>}
-      {panel.data?.map((backup) => (
-        <form
-          key={backup.id}
-          className="subpanel mt-3 grid gap-3"
-          onSubmit={async (event) => {
-            event.preventDefault();
-            const values = formValues(event);
-            const name = String(values.get("destination")).trim();
-            if (!await confirm({ title: "Restore this backup?", description: `Restore the backup from ${formatDateTime(backup.created_at)} into the empty database “${name}”.`, confirmLabel: "Restore backup", destructive: true })) return;
-            void panel.run(async () => {
-              const result = await api.restoreBackup(backup.id, name);
-              setRestored(result.database);
-            }, "Restore complete.");
-          }}
-        >
-          <p className="row-title">
-            <span>Backup · {formatDateTime(backup.created_at)}</span>
-            <span className="badge" data-tone="neutral">{formatBytes(backup.size_bytes)}</span>
-          </p>
-          <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-            <Field label="Confirm the configured empty restore database name">
-              <input
-                className={inputClass}
-                name="destination"
-                required
-                maxLength={63}
-                pattern="[a-zA-Z0-9_]+_restore_test"
-                placeholder="e.g. dhaba_restore_test"
-                autoComplete="off"
-                spellCheck={false}
-              />
-            </Field>
-            <button className={buttonClass} disabled={panel.busy}>{panel.busy ? "Restoring…" : "Restore to test database"}</button>
-          </div>
-          <p className="field-hint">The name must end in <code>_restore_test</code> and point to an empty database.</p>
-        </form>
-      ))}
     </section>
   );
 }

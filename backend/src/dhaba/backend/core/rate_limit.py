@@ -53,7 +53,7 @@ async def limit_authenticated_request(request: Request, account_id: str) -> None
         scope, rate = "notifications", "10/minute"
     elif request.method in {"POST", "PUT"} and (
         (path.startswith("/admin/orders/") and path.endswith("/status"))
-        or path.startswith(("/payments/verify/", "/payments/sandbox/", "/admin/backups"))
+        or path.startswith(("/payments/verify/", "/payments/sandbox/"))
         or path == "/payments/reconcile"
     ):
         scope, rate = "protected-write", settings.RATE_LIMIT_SENSITIVE

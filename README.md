@@ -2,6 +2,10 @@
 
 Dhaba Express is a restaurant ordering app with customer, kitchen and administrator workflows. See the [release acceptance report](docs/release-acceptance.md) for current results and the [release runbook](docs/release-runbook.md) for PostgreSQL setup, backup, and browser verification.
 
+The in-app database backup and restore controls have been removed. Database recovery must be arranged and verified separately by the deployment operator. The hosted frontend and API require independent deployment and configuration; see [deployment notes](docs/deployment.md).
+
+Sample photographs: [Punjabi Chicken Karahi](https://commons.wikimedia.org/wiki/File:Punjabi_Chicken_Karahi.JPG) by Miansari66, released to the public domain, and [Briyani food](https://commons.wikimedia.org/wiki/File:Briyani_food.jpg) by ArulkumarRajamani, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). These are illustrative photos, not pictures of the restaurant's actual dishes. An uploaded catalog photo takes priority.
+
 ## Backend setup
 
 Prerequisites are Python 3.11+, uv, and a Neon PostgreSQL database. Run the backend from `backend/` so the application and Alembic read the same `.env`. A local PostgreSQL server is unnecessary.

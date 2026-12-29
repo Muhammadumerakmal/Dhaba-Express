@@ -9,7 +9,7 @@ import { TASK_LABELS, UUID_PATTERN, type ManagementSection } from "@/lib/workspa
 import { EmptyState, LoadingBlock, StatusBadge } from "@/components/ui";
 import { AuditPanel } from "./audit-panel";
 import { InventoryPanel, MenuPanel } from "./catalog";
-import { BackupPanel, BroadcastPanel, CustomersPanel, DeliveryPanel, ReportsPanel, ReviewPanel, StaffPanel } from "./operations";
+import { BroadcastPanel, CustomersPanel, DeliveryPanel, ReportsPanel, ReviewPanel, StaffPanel } from "./operations";
 import { Feedback, Field, formValues, usePanel } from "./panel";
 
 const panels = {
@@ -27,7 +27,6 @@ const panels = {
   delivery: DeliveryPanel,
   notifications: BroadcastPanel,
   audit: AuditPanel,
-  backups: BackupPanel,
 };
 
 export function ManagementPanel({ section }: { section: ManagementSection }) {

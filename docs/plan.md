@@ -1,5 +1,7 @@
 # Dhaba Express V1 implementation plan
 
+> 29 December 2026: remove the in-app backup and restore controls and HTTP routes; keep existing operator tooling and audit history. Use public-domain dish photographs where a matching catalog photo is unavailable. Hosted verification and a separately managed database recovery strategy remain operational work.
+
 ## Completion brief design review
 
 The clean `main` checkout started at `3c73fc4`. Customer ordering, role dashboards, inventory transactions, cash reconciliation, staff fulfillment, reports, isolated recovery and WebSockets already exist. `release-acceptance.md` records the evidence available for the prior release.

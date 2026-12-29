@@ -49,7 +49,6 @@ export type ReviewStatus = "visible" | "hidden" | "removed";
 export type Review = { id: string; order_id: string; rating: number; comment: string; status: ReviewStatus };
 export type PublicReview = { rating: number; comment: string; created_at: string };
 export type Notification = { id: string; title: string; message: string; order_id: string | null; created_at: string; read_at: string | null };
-export type Backup = { id: string; created_at: string; size_bytes: number };
 export type AuditEntry = {
   id: string;
   user_id: string;
@@ -735,14 +734,6 @@ class ApiClient {
     if (target) params.set("target", target);
     return this.request<AuditEntry[]>(`/admin/audit?${params}`);
   }
-  async backups() { return this.request<Backup[]>("/admin/backups"); }
-  async createBackup() { return this.request<Backup>("/admin/backups", { method: "POST" }); }
-  async restoreBackup(id: string, name: string) {
-    return this.request<{ database: string; record_counts: Record<string, number> }>(`/admin/backups/${id}/restore`, {
-      method: "POST", body: JSON.stringify({ destination_database: name }),
-    });
-  }
-
   async createStaff(data: { username: string; email: string; role: string; password: string }) {
     return this.request("/admin/staff", {
       method: "POST",

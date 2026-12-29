@@ -21,7 +21,7 @@ export function AuthShell({ id, title, subtitle, children }: {
       </header>
       <main className="auth-shell" id={id} tabIndex={-1} aria-labelledby={`${id}-title`}>
         <div className="auth-photo" aria-hidden="true">
-          <Image src="/images/dhaba-hero.png" alt="" fill sizes="(min-width: 1160px) 516px, (min-width: 880px) 46vw, 1px" />
+          <Image src="https://upload.wikimedia.org/wikipedia/commons/thumb/b/be/Punjabi_Chicken_Karahi.JPG/1280px-Punjabi_Chicken_Karahi.JPG" alt="" fill sizes="(min-width: 1160px) 516px, (min-width: 880px) 46vw, 1px" />
         </div>
         <div className="auth-form">
           <div>

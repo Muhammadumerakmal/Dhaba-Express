@@ -1,5 +1,7 @@
 # Vercel and Neon deployment plan
 
+> 29 December 2026: the in-app backup/restore panel and HTTP routes have been removed. Earlier sections describing those controls are historical. Arrange and verify database recovery separately; existing operator CLI code is not a validated hosted recovery service.
+
 ## Current production topology and release sequence
 
 The storefront at `dhaba-express.vercel.app` and FastAPI service at `dhaba-express-jc45-seven.vercel.app` use separate Vercel projects. The frontend builds against the public API URL. The frontend's Git configuration enables deployments from `main`. The backend's Git configuration pauses them while the direct Neon migration is pending. [Vercel Git configuration](https://vercel.com/docs/project-configuration/git-configuration)

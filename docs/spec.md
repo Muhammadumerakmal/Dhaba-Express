@@ -1,5 +1,7 @@
 # Dhaba Express — V1 Specification
 
+> 29 December 2026 scope change: the in-app backup and restore feature and its HTTP routes are removed at the owner's request. References below to administrator backup controls and daily in-app backups describe the earlier scope, not current release requirements. Operators remain responsible for independently configured database recovery.
+
 **Status:** V1 completion requirements
 **Project Type:** Full-stack restaurant ordering web application  
 **Development Method:** Spec-Driven Development (SDD)
