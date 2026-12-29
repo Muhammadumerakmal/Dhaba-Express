@@ -4,6 +4,7 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { AppDialog } from "@/components/app-dialog";
 import { DishConfiguration, QuantityControl } from "@/components/menu-card";
 import { useToast } from "@/components/toast";
+import { OrderProgress } from "@/components/order-progress";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { portionLabel } from "@/lib/format";
@@ -74,6 +75,8 @@ export default function CartPage() {
         ) : undefined}
       />
 
+      <OrderProgress current="bag" />
+
       {!cart && <LoadingBlock label="Loading your bag…" />}
 
       {cart?.length === 0 && (
@@ -97,7 +100,7 @@ export default function CartPage() {
                   <div className="cart-line-main">
                     <DishVisual name={item.food.name} size="sm" imageUrl={item.food.image_url} />
                     <div className="min-w-0">
-                      <p className="cart-line-title">{item.food.name}</p>
+                      <p className="cart-line-title"><Link href={`/menu/${item.food.id}`}>{item.food.name}</Link></p>
                       <div className="cart-line-metas">
                         <span className="mini-tag">{portionLabel(item.portion_size)} portion</span>
                         {selected.map((option) => (
@@ -131,7 +134,7 @@ export default function CartPage() {
             </p>
           </section>
 
-          <aside className="panel lg:sticky lg:top-24" aria-label="Order summary">
+          <aside className="panel cart-summary lg:sticky lg:top-24" aria-label="Order summary">
             <h2 className="panel-title">Order summary</h2>
             <ul className="summary-mini-list">
               {cart.map((item, index) => (
@@ -143,7 +146,7 @@ export default function CartPage() {
             </ul>
             <div className="summary-row">
               <span>Tax &amp; delivery</span>
-              <span>Calculated at checkout</span>
+              <span>Calculated next</span>
             </div>
             <div className="summary-row total">
               <span>Subtotal</span>
@@ -151,13 +154,14 @@ export default function CartPage() {
             </div>
 
             <div className="mt-4 grid gap-2">
-              {!user && (
+              {user === undefined && <p className="muted-sm" role="status">Checking your account…</p>}
+              {user === null && (
                 <>
                   <Notice tone="amber">Sign in with a customer account to place your order.</Notice>
                   <Link className="btn btn-primary btn-lg btn-block" href="/login?next=/checkout">Sign in to checkout</Link>
                 </>
               )}
-              {!user && <Link className="btn btn-secondary btn-block" href="/menu">Keep browsing</Link>}
+              {user === null && <Link className="btn btn-secondary btn-block" href="/menu">Keep browsing</Link>}
               {user?.role === "customer" && (
                 <Link className="btn btn-primary btn-lg btn-block" href="/checkout">Proceed to checkout →</Link>
               )}

@@ -1051,11 +1051,20 @@ input[type="file"] { padding: 0.45rem; }
 /* ---------------------------------------------------------------------------
    Cart & checkout
 --------------------------------------------------------------------------- */
+.order-progress { margin: 0 0 1.5rem; }
+.order-progress ol { display: flex; flex-wrap: wrap; gap: 0.65rem 1.2rem; margin: 0; padding: 0; list-style: none; }
+.order-progress li { display: flex; align-items: center; gap: 0.45rem; color: var(--ink-soft); font-size: 0.8rem; font-weight: 650; }
+.order-progress-number { display: grid; width: 1.75rem; height: 1.75rem; place-items: center; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); font-size: 0.75rem; }
+.order-progress li[aria-current="step"] { color: var(--green-dark); font-weight: 800; }
+.order-progress li[aria-current="step"] .order-progress-number { border-color: var(--green-dark); background: var(--green-dark); color: white; }
+.order-progress li[data-complete="true"] .order-progress-number { border-color: var(--green); color: var(--green); }
+.cart-summary { border-top: 4px solid var(--green); }
 .cart-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem; padding: 1rem 0; border-top: 1px solid var(--line); }
 .cart-line:first-child { border-top: 0; padding-top: 0; }
 .cart-line:last-child { padding-bottom: 0; }
 .cart-line-main { display: flex; flex: 1 1 15rem; align-items: center; gap: 0.85rem; min-width: 0; }
 .cart-line-title { margin: 0; font-weight: 700; font-size: 0.96rem; }
+.cart-line-title a:hover { color: var(--green); text-decoration: underline; text-underline-offset: 0.15em; }
 .cart-line-metas { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.3rem; }
 @media (max-width: 640px) {
   .cart-line { align-items: flex-start; gap: 0.75rem; }

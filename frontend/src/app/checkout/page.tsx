@@ -9,6 +9,7 @@ import {
 import { portionLabel } from "@/lib/format";
 import { lineTotal, money, saveCart, useCart, useUser } from "@/lib/shop";
 import { Alert, AppIcon, EmptyState, LoadingBlock, Notice, PageHeader, type IconName } from "@/components/ui";
+import { OrderProgress } from "@/components/order-progress";
 
 type Quote = OrderTotals & { customization_cents: number };
 
@@ -169,6 +170,8 @@ export default function CheckoutPage() {
         subtitle="Choose how you would like to receive your order and how you will pay. You will confirm the final total before the order is placed."
         back={{ href: "/cart", label: "Back to bag" }}
       />
+
+      <OrderProgress current="checkout" />
 
       <form onSubmit={submit} className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <fieldset disabled={busy} className="m-0 grid min-w-0 gap-5 border-0 p-0">
