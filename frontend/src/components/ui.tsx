@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Image from "next/image";
+import { DishImage } from "@/components/dish-image";
 import { dishPhoto } from "@/lib/dish-photos";
 import type { ReactNode } from "react";
 import { dishVisual, type BadgeTone } from "@/lib/format";
@@ -45,13 +45,13 @@ export function DishVisual({ name, size = "md", badge, imageUrl }: {
   imageUrl = dishPhoto(name, imageUrl);
   if (size === "sm") {
     return <span className="dish-visual dish-visual-sm" data-tone={tone} aria-hidden="true">
-      {imageUrl ? <Image src={imageUrl} fill sizes="72px" className="object-cover" alt="" /> : <span className="dish-plate-mark" />}
+      {imageUrl ? <DishImage src={imageUrl} sizes="72px" small /> : <span className="dish-plate-mark" />}
     </span>;
   }
   return (
     <div className="dish-visual" data-tone={tone} aria-hidden="true">
       {badge && <span className="dish-visual-badge">{badge}</span>}
-      {imageUrl ? <Image src={imageUrl} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 45vw, 360px" className="object-cover" alt="" />
+      {imageUrl ? <DishImage src={imageUrl} sizes="(max-width: 640px) 100vw, (max-width: 1024px) 45vw, 360px" />
         : <span className="dish-plate-art"><span /></span>}
     </div>
   );

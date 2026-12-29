@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { DishImage } from "@/components/dish-image";
 import { dishPhoto } from "@/lib/dish-photos";
 import { useParams } from "next/navigation";
 import { api, messageOf, type Food } from "@/lib/api";
@@ -99,7 +99,7 @@ function DishDetailPageContent() {
         <section className="panel">
           <div className="dish-visual" data-tone={dishVisualTone(food.name)}>
             {dishPhoto(food.name, food.image_url) ? (
-              <Image src={dishPhoto(food.name, food.image_url)!} alt={food.name} className="object-cover w-full h-full" fill sizes="(max-width: 720px) 96vw, (max-width: 1248px) 55vw, 720px" />
+              <DishImage src={dishPhoto(food.name, food.image_url)!} alt={food.name} sizes="(max-width: 720px) 96vw, (max-width: 1248px) 55vw, 720px" />
             ) : (
               <span className="dish-plate-art"><span /></span>
             )}

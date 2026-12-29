@@ -7,6 +7,7 @@ import { StorefrontChrome } from "@/components/storefront-chrome";
 import { ConfirmProvider } from "@/components/confirm-dialog";
 import { ToastProvider } from "@/components/toast";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
+import { ConnectionStatus } from "@/components/connection-status";
 import "./globals.css";
 import "./operations.css";
 import "./interactions.css";
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full">
         <ToastProvider><ConfirmProvider>
+          <ConnectionStatus />
           <Suspense fallback={<div className="site-header-placeholder" aria-hidden="true" />}>
             <StorefrontChrome><SiteHeader /></StorefrontChrome>
           </Suspense>

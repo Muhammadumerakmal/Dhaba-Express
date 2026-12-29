@@ -4,7 +4,7 @@
 
 ## Storefront refinement — 29 December 2026
 
-The menu now offers category shortcuts alongside the existing category selector, an explicit filter reset and clearer starting-price labels. The featured menu has additional context and the hero photo has a corrected description. Bag and checkout show order progress; the bag links dishes to their details and waits for account loading before showing sign-in actions. Frontend lint, TypeScript and unit tests were run; responsive browser and live-site acceptance remain unverified.
+The menu now offers category shortcuts alongside the existing category selector, an explicit filter reset and clearer starting-price labels. The featured menu has additional context and the hero photo has a corrected description. Bag and checkout show order progress; the bag links dishes to their details and waits for account loading before showing sign-in actions. Shared screens show offline status, handle failed dish images and use refreshed empty states. Frontend lint, TypeScript, five unit tests and the production build passed; responsive browser and live-site acceptance remain unverified.
 
 ## Audit scope and route inventory
 
